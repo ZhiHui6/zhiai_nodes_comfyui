@@ -5,6 +5,97 @@ import { i18n } from "./TagSelector/i18n/index.js";
 import { tagI18n } from "./TagSelector/i18n/tags.js";
 import { categoryTranslations } from "./TagSelector/i18n/categories.js";
 import { getState, setState, resetState } from "./TagSelector/core/state.js";
+import { PANEL_TOKENS } from "./panel_kit.js";
+
+const ZS = {
+    ...PANEL_TOKENS,
+    color: {
+        ...PANEL_TOKENS.color,
+        glassDeep: 'rgba(23, 36, 58, 0.94)',
+        glassSunken: 'rgba(2, 6, 23, 0.28)',
+        overlay: 'rgba(3, 8, 18, 0.64)',
+        surface: 'linear-gradient(180deg, #0e1a2e, #070e1b)',
+        surfaceBand: 'linear-gradient(180deg, rgba(59, 130, 246, 0.26), rgba(59, 130, 246, 0.08) 38px, transparent 38px)',
+        chip: 'linear-gradient(180deg, rgba(96, 165, 250, 0.30), rgba(59, 130, 246, 0.20))',
+        chipActive: 'linear-gradient(180deg, rgba(96, 165, 250, 0.42), rgba(59, 130, 246, 0.30))',
+        chipInk: '#DBEAFE',
+        fieldLabel: 'rgba(78, 148, 248, 0.25)',
+        errorSoft: 'rgba(248, 113, 113, 0.12)',
+        errorSoftHover: 'rgba(248, 113, 113, 0.2)',
+        errorBorder: 'rgba(248, 113, 113, 0.4)',
+        errorBorderHover: 'rgba(248, 113, 113, 0.6)',
+        scrollThumb: 'rgba(147, 197, 253, 0.25)',
+        scrollThumbHover: 'rgba(147, 197, 253, 0.45)'
+    }
+};
+const ZT = ZS.color;
+const ZR = ZS.radius;
+const ZF = ZS.type;
+const ZM = ZS.motion;
+
+const TAG_CHIP_STATES = {
+    idle: { background: ZT.glassSunken, borderColor: ZT.border, color: ZT.text, boxShadow: 'none' },
+    hover: { background: ZT.glassHover, borderColor: ZT.borderHi, color: ZT.textBright, boxShadow: ZS.shadow.control },
+    selected: { background: ZT.chip, borderColor: ZT.borderHi, color: ZT.chipInk, boxShadow: 'none' },
+    selectedHover: { background: ZT.chipActive, borderColor: ZT.primaryLight, color: ZT.textBright, boxShadow: ZS.shadow.control }
+};
+
+function applyTagChipState(element, state) {
+    const spec = TAG_CHIP_STATES[state] || TAG_CHIP_STATES.idle;
+    element.style.background = spec.background;
+    element.style.borderColor = spec.borderColor;
+    element.style.color = spec.color;
+    element.style.boxShadow = spec.boxShadow;
+}
+
+function tagChipBaseStyle() {
+    return `display: inline-flex; align-items: center; gap: 4px; height: ${ZS.controlHeight}; box-sizing: border-box; padding: 0 11px; border: 1px solid ${ZT.border}; border-radius: ${ZR.md}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; font-weight: 500; line-height: 1; cursor: pointer; user-select: none; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;`;
+}
+
+const CATEGORY_TAB_LEVELS = {
+    1: { height: '40px', padding: '0 14px', minWidth: '80px', fontSize: ZF.label },
+    2: { height: '36px', padding: '0 12px', minWidth: '60px', fontSize: ZF.label },
+    3: { height: '32px', padding: '0 10px', minWidth: '50px', fontSize: ZF.micro }
+};
+
+function applyCategoryTabStyle(tab, level = 1) {
+    const spec = CATEGORY_TAB_LEVELS[level] || CATEGORY_TAB_LEVELS[1];
+    tab.style.cssText = `display: flex; align-items: center; justify-content: center; height: ${spec.height}; box-sizing: border-box; padding: ${spec.padding}; min-width: ${spec.minWidth}; color: ${ZT.textLabel}; font-size: ${spec.fontSize}; font-weight: 500; white-space: normal; word-break: break-word; overflow-wrap: anywhere; text-align: center; cursor: pointer; position: relative; background: transparent; border: none; border-bottom: 2px solid transparent; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
+}
+
+function setCategoryTabState(tab, active) {
+    tab.classList.toggle('active', active);
+    tab.style.background = active ? ZT.glassSoft : 'transparent';
+    tab.style.color = active ? ZT.textBright : ZT.textLabel;
+    tab.style.fontWeight = active ? '600' : '500';
+    tab.style.borderBottom = `2px solid ${active ? ZT.primary : 'transparent'}`;
+}
+
+function applyCategoryItemStyle(item) {
+    item.style.cssText = `position: relative; display: flex; align-items: center; justify-content: center; padding: 11px 12px; color: ${ZT.textLabel}; font-size: ${ZF.label}; font-weight: 500; text-align: center; cursor: pointer; background: transparent; border-bottom: 1px solid ${ZT.border}; border-left: 3px solid transparent; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
+}
+
+function applyFooterButtonStyle(button, background, hoverBackground) {
+    button.style.cssText = `background: ${background}; border: 1px solid ${background}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
+    button.onmouseenter = () => {
+        button.style.background = hoverBackground;
+        button.style.borderColor = hoverBackground;
+        button.style.boxShadow = ZS.shadow.control;
+    };
+    button.onmouseleave = () => {
+        button.style.background = background;
+        button.style.borderColor = background;
+        button.style.boxShadow = 'none';
+    };
+}
+
+function setCategoryItemState(item, active) {
+    item.classList.toggle('active', active);
+    item.style.background = active ? ZT.glassSoft : 'transparent';
+    item.style.color = active ? ZT.textBright : ZT.textLabel;
+    item.style.fontWeight = active ? '600' : '500';
+    item.style.borderLeftColor = active ? ZT.primary : 'transparent';
+}
 
 const CONFIG = {
     ICON_SIZE: 24,
@@ -17,29 +108,6 @@ const CONFIG = {
     MAX_WEIGHT: 2.0,
     MIN_WEIGHT: 0.1,
     WEIGHT_STEP: 0.1
-};
-
-const COLORS = {
-    primary: '#3b82f6',
-    primaryHover: '#60a5fa',
-    success: '#22c55e',
-    danger: '#ef4444',
-    warning: '#f59e0b',
-    textPrimary: '#e2e8f0',
-    textSecondary: '#94a3b8',
-    background: 'rgba(15,23,42,0.98)',
-    backgroundLight: 'rgba(30,41,59,0.98)',
-    border: 'rgba(59,130,246,0.4)'
-};
-
-const GRADIENTS = {
-    primary: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%)',
-    primaryHover: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%)',
-    success: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
-    danger: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
-    warning: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-    info: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-    background: 'linear-gradient(135deg, rgba(15,23,42,0.98) 0%, rgba(30,41,59,0.98) 100%)'
 };
 
 const TagSelectorState = {
@@ -172,16 +240,16 @@ function createCustomDropdown(options = [], config = {}) {
     wrapper.style.cssText = `position: relative; width: ${width}; margin-bottom: ${marginBottom};`;
 
     const trigger = document.createElement('div');
-    trigger.style.cssText = `width: 100%; padding: 10px 36px 10px 12px; border: 1px solid rgba(148,163,184,0.25); border-radius: 8px; background: linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(30,41,59,0.95) 100%); color: #e2e8f0; font-size: 14px; cursor: pointer; user-select: none; transition: all 0.2s ease; box-sizing: border-box; min-height: 40px; display: flex; align-items: center;`;
+    trigger.style.cssText = `width: 100%; height: 26px; padding: 0 32px 0 10px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; cursor: pointer; user-select: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; box-sizing: border-box; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
 
     const arrow = document.createElement('span');
-    arrow.style.cssText = `position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 10px; transition: transform 0.2s ease; pointer-events: none;`;
-    arrow.innerHTML = '▼';
+    arrow.style.cssText = `position: absolute; right: 10px; top: 50%; width: 12px; height: 12px; display: flex; align-items: center; justify-content: center; transform: translateY(-50%); color: ${ZT.textDim}; transition: transform ${ZM.fast} ${ZM.easing}; pointer-events: none;`;
+    arrow.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 
     const panel = document.createElement('div');
-    panel.style.cssText = `position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 1px solid rgba(148,163,184,0.2); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); z-index: 10000; max-height: 200px; overflow-y: auto; display: none; padding: 4px;`;
+    panel.style.cssText = `position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: ${ZT.glassDeep}; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.md}; box-shadow: ${ZS.shadow.panel}; backdrop-filter: ${ZS.blur.control}; z-index: 10000; max-height: 200px; overflow-y: auto; display: none; padding: 4px;`;
     panel.style.scrollbarWidth = 'thin';
-    panel.style.scrollbarColor = 'rgba(96,165,250,0.25) transparent';
+    panel.style.scrollbarColor = `${ZT.scrollThumb} transparent`;
 
     let currentValue = selectedValue;
     let isOpen = false;
@@ -190,23 +258,20 @@ function createCustomDropdown(options = [], config = {}) {
         panel.innerHTML = '';
         const allOptions = placeholder ? [{ value: '', label: placeholder }, ...options] : [...options];
         allOptions.forEach(opt => {
+            const isCurrent = opt.value === currentValue;
             const item = document.createElement('div');
-            item.style.cssText = `padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; transition: all 0.15s ease; color: ${opt.value === currentValue ? '#60a5fa' : '#cbd5e1'}; background: ${opt.value === currentValue ? 'rgba(96,165,250,0.1)' : 'transparent'}; font-weight: ${opt.value === currentValue ? '600' : '400'};`;
-            if (opt.value === currentValue) {
-                item.style.borderLeft = '2px solid #60a5fa';
-                item.style.paddingLeft = '10px';
-            }
+            item.style.cssText = `height: 26px; display: flex; align-items: center; padding: 0 9px; border-left: 2px solid ${isCurrent ? ZT.primary : 'transparent'}; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.micro}; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; color: ${isCurrent ? ZT.primaryLight : ZT.textLabel}; background: ${isCurrent ? ZT.glassSoft : 'transparent'}; font-weight: ${isCurrent ? '600' : '500'};`;
             item.textContent = opt.label;
             item.addEventListener('mouseenter', () => {
                 if (opt.value !== currentValue) {
-                    item.style.background = 'rgba(148,163,184,0.1)';
-                    item.style.color = '#f1f5f9';
+                    item.style.background = ZT.glassHover;
+                    item.style.color = ZT.textBright;
                 }
             });
             item.addEventListener('mouseleave', () => {
                 if (opt.value !== currentValue) {
                     item.style.background = 'transparent';
-                    item.style.color = '#cbd5e1';
+                    item.style.color = ZT.textLabel;
                 }
             });
             item.addEventListener('click', (e) => {
@@ -226,8 +291,9 @@ function createCustomDropdown(options = [], config = {}) {
         isOpen = true;
         panel.style.display = 'block';
         arrow.style.transform = 'translateY(-50%) rotate(180deg)';
-        trigger.style.borderColor = '#60a5fa';
-        trigger.style.boxShadow = '0 0 0 2px rgba(96,165,250,0.15)';
+        trigger.style.borderColor = ZT.primary;
+        trigger.style.background = ZT.glassSoft;
+        trigger.style.color = ZT.textBright;
         renderOptions();
     }
 
@@ -236,8 +302,9 @@ function createCustomDropdown(options = [], config = {}) {
         isOpen = false;
         panel.style.display = 'none';
         arrow.style.transform = 'translateY(-50%)';
-        trigger.style.borderColor = 'rgba(148,163,184,0.25)';
-        trigger.style.boxShadow = 'none';
+        trigger.style.borderColor = ZT.border;
+        trigger.style.background = ZT.glassSunken;
+        trigger.style.color = ZT.text;
     }
 
     trigger.addEventListener('click', (e) => {
@@ -251,12 +318,14 @@ function createCustomDropdown(options = [], config = {}) {
 
     trigger.addEventListener('mouseenter', () => {
         if (!isOpen) {
-            trigger.style.borderColor = 'rgba(148,163,184,0.4)';
+            trigger.style.borderColor = ZT.borderHi;
+            trigger.style.color = ZT.textBright;
         }
     });
     trigger.addEventListener('mouseleave', () => {
         if (!isOpen) {
-            trigger.style.borderColor = 'rgba(148,163,184,0.25)';
+            trigger.style.borderColor = ZT.border;
+            trigger.style.color = ZT.text;
         }
     });
 
@@ -435,97 +504,112 @@ const commonStyles = {
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            border: '1px solid',
-            fontSize: '14px',
-            fontWeight: '500',
+            height: ZS.controlHeight,
+            padding: '0 12px',
+            borderRadius: ZR.sm,
+            border: '1px solid transparent',
+            fontSize: ZF.label,
+            fontWeight: '600',
+            fontFamily: ZS.font,
             cursor: 'pointer',
-            transition: 'all 0.2s ease',
+            transition: `background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}`,
             outline: 'none'
         },
         primary: {
-            background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%)',
-            borderColor: 'rgba(59,130,246,0.7)',
-            color: '#ffffff'
+            background: ZS.action.primary,
+            borderColor: ZS.action.primary,
+            color: '#fff'
         },
         primaryHover: {
-            background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%)',
-            boxShadow: '0 2px 4px rgba(59,130,246,0.2), 0 1px 2px rgba(0,0,0,0.1)',
-            borderColor: 'rgba(59,130,246,0.5)',
+            background: ZS.action.primaryHover,
+            borderColor: ZS.action.primaryHover,
+            boxShadow: ZS.shadow.control,
             transform: 'none'
         },
         danger: {
-            background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
-            borderColor: 'rgba(220,38,38,0.8)',
-            color: '#ffffff'
+            background: ZS.action.danger,
+            borderColor: ZS.action.danger,
+            color: '#fff'
         },
         dangerHover: {
-            background: 'linear-gradient(135deg, #f87171 0%, #ef4444 100%)',
-            boxShadow: '0 2px 8px rgba(239,68,68,0.4)',
-            borderColor: 'rgba(248,113,113,0.8)',
+            background: ZS.action.dangerHover,
+            borderColor: ZS.action.dangerHover,
+            boxShadow: ZS.shadow.control,
             transform: 'none'
         }
     },
     tooltip: {
         base: {
             position: 'absolute',
-            background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
-            color: '#fff',
-            borderRadius: '6px',
-            border: '1px solid #3b82f6',
-            boxShadow: '0 4px 12px rgba(59,130,246,0.3)',
-            transition: 'opacity 0.2s ease'
+            background: ZT.glassDeep,
+            color: ZT.textBright,
+            borderRadius: ZR.sm,
+            border: `1px solid ${ZT.borderHi}`,
+            boxShadow: ZS.shadow.control,
+            backdropFilter: ZS.blur.control,
+            fontSize: ZF.micro,
+            lineHeight: ZF.lhTight,
+            transition: `opacity ${ZM.fast} ${ZM.easing}, transform ${ZM.fast} ${ZM.easing}`
         }
     },
     input: {
         base: {
-            padding: '8px 12px',
-            borderRadius: '6px',
-            border: '1px solid rgba(59,130,246,0.4)',
-            background: 'rgba(15,23,42,0.3)',
-            color: '#e2e8f0',
-            fontSize: '14px',
-            transition: 'all 0.2s ease',
-            outline: 'none'
+            height: ZS.controlHeight,
+            padding: '0 8px',
+            borderRadius: ZR.sm,
+            border: `1px solid ${ZT.border}`,
+            background: ZT.glassSunken,
+            color: ZT.text,
+            fontSize: ZF.label,
+            transition: `border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}`,
+            outline: 'none',
+            boxSizing: 'border-box'
         },
         focus: {
-            borderColor: '#38bdf8',
-            boxShadow: '0 0 0 2px rgba(56,189,248,0.2), inset 0 1px 2px rgba(0,0,0,0.2)',
-            background: 'rgba(15,23,42,0.4)'
+            borderColor: ZT.primary,
+            boxShadow: `inset 0 0 0 1px ${ZT.primaryLight}`,
+            background: ZT.glassSoft
         }
     },
     tag: {
         base: {
-            display: 'inline-block',
-            padding: '6px 12px',
-            background: '#444',
-            color: '#ccc',
-            borderRadius: '16px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            height: ZS.controlHeight,
+            boxSizing: 'border-box',
+            padding: '0 11px',
+            background: ZT.glassSunken,
+            color: ZT.text,
+            border: `1px solid ${ZT.border}`,
+            borderRadius: ZR.md,
+            fontSize: ZF.label,
+            fontWeight: '500',
             cursor: 'pointer',
-            transition: 'all 0.2s',
-            fontSize: '14px',
-            position: 'relative'
+            transition: `background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}`,
+            position: 'relative',
+            userSelect: 'none'
         },
         selected: {
-            backgroundColor: '#22c55e',
-            color: '#fff'
+            background: ZT.chip,
+            borderColor: ZT.borderHi,
+            color: ZT.chipInk
         },
         hover: {
-            backgroundColor: 'rgb(49, 84, 136)',
-            color: '#fff'
+            background: ZT.glassHover,
+            borderColor: ZT.borderHi,
+            color: ZT.textBright
         }
     }
 }
 
 const TOAST_TYPE_STYLES = {
-    success: { background: GRADIENTS.success, borderColor: COLORS.success },
-    error: { background: GRADIENTS.danger, borderColor: COLORS.danger },
-    warning: { background: GRADIENTS.warning, borderColor: COLORS.warning },
-    info: { background: GRADIENTS.info, borderColor: COLORS.primary }
+    success: { borderColor: ZT.success, color: ZT.success },
+    error: { borderColor: ZT.error, color: ZT.error },
+    warning: { borderColor: ZT.warn, color: ZT.warn },
+    info: { borderColor: ZT.info, color: ZT.info }
 };
 
-const TOAST_BASE_STYLE = 'position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; padding: 12px 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10000; font-size: 14px; font-weight: 500; max-width: 400px; word-wrap: break-word; animation: slideInCenter 0.3s ease; pointer-events: none;';
+const TOAST_BASE_STYLE = `position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 10px 14px; border-radius: ${ZR.sm}; background: ${ZT.glassDeep}; border: 1px solid ${ZT.borderHi}; color: ${ZT.textBright}; box-shadow: ${ZS.shadow.panel}; backdrop-filter: ${ZS.blur.control}; z-index: 10000; font-size: ${ZF.label}; font-weight: 600; max-width: 420px; word-wrap: break-word; animation: slideInCenter ${ZM.base} ${ZM.easing}; pointer-events: none;`;
 
 function showToast(message, type = 'info', duration = CONFIG.TOAST_DURATION) {
     const existingToast = document.getElementById('custom-toast');
@@ -535,19 +619,22 @@ function showToast(message, type = 'info', duration = CONFIG.TOAST_DURATION) {
     toast.id = 'custom-toast';
     
     const style = TOAST_TYPE_STYLES[type] || TOAST_TYPE_STYLES.info;
-    toast.style.cssText = `${TOAST_BASE_STYLE} background: ${style.background}; border: 1px solid ${style.borderColor};`;
+    toast.style.cssText = `${TOAST_BASE_STYLE} border-color: ${style.borderColor}; color: ${style.color};`;
 
     if (!document.getElementById('toast-animations')) {
         const styleSheet = document.createElement('style');
         styleSheet.id = 'toast-animations';
         styleSheet.textContent = `
             @keyframes slideInCenter {
-                from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
-                to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+                from { opacity: 0; transform: translate(-50%, -50%) translateY(6px); }
+                to { opacity: 1; transform: translate(-50%, -50%) translateY(0); }
             }
             @keyframes slideOutCenter {
-                from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-                to { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+                from { opacity: 1; transform: translate(-50%, -50%) translateY(0); }
+                to { opacity: 0; transform: translate(-50%, -50%) translateY(6px); }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                @keyframes slideInCenter { from { opacity: 0; } to { opacity: 1; } }
             }
         `;
         document.head.appendChild(styleSheet);
@@ -557,7 +644,7 @@ function showToast(message, type = 'info', duration = CONFIG.TOAST_DURATION) {
     document.body.appendChild(toast);
 
     setTimeout(() => {
-        toast.style.animation = 'slideOutCenter 0.3s ease';
+        toast.style.animation = `slideOutCenter ${ZM.base} ${ZM.easing}`;
         setTimeout(() => {
             if (toast.parentNode) toast.remove();
         }, 300);
@@ -3067,11 +3154,11 @@ function createTagSelectorDialog() {
                 @keyframes zsDialogSlideIn {
                     from {
                         opacity: 0;
-                        transform: scale(0.9) translateY(-20px);
+                        transform: translateY(10px);
                     }
                     to {
                         opacity: 1;
-                        transform: scale(1) translateY(0);
+                        transform: translateY(0);
                     }
                 }
                 @keyframes zsDialogFadeOut {
@@ -3085,31 +3172,44 @@ function createTagSelectorDialog() {
                 @keyframes zsDialogSlideOut {
                     from {
                         opacity: 1;
-                        transform: scale(1) translateY(0);
+                        transform: translateY(0);
                     }
                     to {
                         opacity: 0;
-                        transform: scale(0.9) translateY(-20px);
+                        transform: translateY(10px);
                     }
                 }
                 .zs-overlay-enter {
-                    animation: zsDialogFadeIn 0.25s ease-out forwards;
+                    animation: zsDialogFadeIn ${ZM.base} ${ZM.easing} forwards;
                 }
                 .zs-overlay-exit {
-                    animation: zsDialogFadeOut 0.2s ease-in forwards;
+                    animation: zsDialogFadeOut ${ZM.fast} ${ZM.easing} forwards;
                 }
                 .zs-dialog-enter {
-                    animation: zsDialogSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+                    animation: zsDialogSlideIn ${ZM.slow} ${ZM.easing} forwards;
                 }
                 .zs-dialog-exit {
-                    animation: zsDialogSlideOut 0.2s ease-in forwards;
+                    animation: zsDialogSlideOut ${ZM.fast} ${ZM.easing} forwards;
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .zs-overlay-enter, .zs-overlay-exit, .zs-dialog-enter, .zs-dialog-exit {
+                        animation-duration: 1ms;
+                    }
+                }
+                .zs-dialog button:focus-visible {
+                    outline: 2px solid ${ZT.primaryLight};
+                    outline-offset: 2px;
+                }
+                .zs-dialog button:disabled {
+                    opacity: .55;
+                    cursor: not-allowed;
                 }
             `;
             document.head.appendChild(styleEl);
         }
     })();
 
-    const overlay = DOM.div(`position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; display: none; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);`);
+    const overlay = DOM.div(`position: fixed; inset: 0; background: ${ZT.overlay}; z-index: 10000; display: none; backdrop-filter: ${ZS.blur.panel}; -webkit-backdrop-filter: ${ZS.blur.panel};`);
 
     const dialog = document.createElement('div');
     const screenHeight = window.innerHeight;
@@ -3121,12 +3221,19 @@ function createTagSelectorDialog() {
     const left = (screenWidth - finalWidth) / 2;
     const top = (screenHeight - finalHeight) / 2;
 
-    dialog.style.cssText = `position: fixed; top: ${top}px; left: ${left}px; width: ${finalWidth}px; height: ${finalHeight}px; min-width: 800px; min-height: 600px; background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%); border: 2px solid rgb(19, 101, 201); border-radius: 16px; box-shadow: none; z-index: 10001; display: flex; flex-direction: column; font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB", sans-serif; overflow: hidden; backdrop-filter: blur(20px);`;
+    dialog.style.cssText = `position: fixed; top: ${top}px; left: ${left}px; width: ${finalWidth}px; height: ${finalHeight}px; min-width: 800px; min-height: 600px; background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; box-shadow: ${ZS.shadow.panel}; z-index: 10001; display: flex; flex-direction: column; font-family: ${ZS.font}; font-size: ${ZF.body}; line-height: ${ZF.lhTight}; color: ${ZT.text}; overflow: hidden; backdrop-filter: ${ZS.blur.panel}; -webkit-backdrop-filter: ${ZS.blur.panel};`;
+    dialog.classList.add('zs-dialog');
 
-    const header = DOM.div(`background:rgb(34, 77, 141); padding: 6px 4px; display: flex; align-items: center; justify-content: space-between; border-radius: 16px 16px 0 0; user-select: none; gap: 16px;`);
+const header = DOM.div(`height: 38px; padding: 0 10px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 16px; background: transparent; border-bottom: 1px solid ${ZT.border}; border-radius: ${ZR.lg} ${ZR.lg} 0 0; user-select: none; flex-shrink: 0;`);
 
-    const title = DOM.el('span', `color: #f1f5f9; font-size: 18px; font-weight: 600; letter-spacing: -0.025em; display: flex; align-items: center; gap: 8px; margin-left: 15px;`);
+const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; font-weight: 600; line-height: 1; display: flex; align-items: center; gap: 8px; white-space: nowrap;`);
     title.innerHTML = $t('tagSelectorTitle');
+
+    const titleGroup = DOM.div(`display: flex; align-items: center; gap: 8px; flex-shrink: 0;`);
+    const titleIcon = DOM.div(`width: 22px; height: 22px; border-radius: ${ZR.sm}; display: flex; align-items: center; justify-content: center; color: ${ZT.primaryLight}; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border};`);
+    titleIcon.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1"/></svg>';
+    titleGroup.appendChild(titleIcon);
+    titleGroup.appendChild(title);
 
     const closeBtn = document.createElement('button');
     closeBtn.textContent = '×';
@@ -3135,15 +3242,17 @@ function createTagSelectorDialog() {
         ...commonStyles.button.base,
         ...commonStyles.button.danger,
         padding: '0',
-        width: '22px',
-        height: '22px',
-        fontSize: '18px',
-        fontWeight: '700',
-        lineHeight: '22px',
+        width: ZS.controlHeight,
+        height: ZS.controlHeight,
+        minWidth: ZS.controlHeight,
+        borderRadius: ZR.sm,
+        fontSize: ZF.title,
+        fontWeight: '600',
+        lineHeight: '1',
         verticalAlign: 'middle',
         position: 'relative',
         top: '0',
-        margin: '4px 8px 4px 0'
+        margin: '0'
     });
     
     const closeBtnNormalStyle = {
@@ -3208,18 +3317,13 @@ function createTagSelectorDialog() {
 
     const closeButtonContainer = DOM.div(`display: flex; align-items: center;`);
 
-    const searchContainer = DOM.div(`display: flex; align-items: center; gap: 5px; background: rgba(15,23,42,0.3); border: none; padding: 1px 12px; border-radius: 9999px; box-shadow: none; width: 220px; min-width: 220px; max-width: 220px; transition: all 0.3s ease;`);
-    
-    const iconWrapper = DOM.div(`width: 20px; height: 22px; display: flex; align-items: center; justify-content: center; pointer-events: none;`);
+    const searchContainer = DOM.div(`display: flex; align-items: center; gap: 6px; height: 26px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; padding: 0 10px; border-radius: ${ZR.pill}; width: 240px; min-width: 240px; max-width: 240px; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`);
+
+    const iconWrapper = DOM.div(`width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; pointer-events: none; color: ${ZT.textDim};`);
     iconWrapper.innerHTML = `
-        <svg width="20" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-                <linearGradient id="searchGrad" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-                    <stop stop-color="#60A5FA"/>
-                    <stop offset="1" stop-color="#06B6D4"/>
-                </linearGradient>
-            </defs>
-            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79L20 21.5 21.5 20 15.5 14zM9.5 14C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" fill="url(#searchGrad)"/>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="16.2" y1="16.2" x2="21" y2="21"/>
         </svg>
     `;
 
@@ -3227,7 +3331,7 @@ function createTagSelectorDialog() {
     searchInput.type = 'text';
     searchInput.setAttribute('data-role', 'tag-search');
     searchInput.placeholder = $t('searchPlaceholder');
-    searchInput.style.cssText = `flex: 1; background: transparent; border: none; outline: none; color:rgb(255, 255, 255); font-size: 13px; width: 100%; min-width: 65px; font-weight: 500; height: 22px;`;
+    searchInput.style.cssText = `flex: 1; background: transparent; border: none; outline: none; color: ${ZT.textBright}; font-family: ${ZS.font}; font-size: ${ZF.label}; width: 100%; min-width: 65px; font-weight: 500; height: ${ZS.controlHeight};`;
 
     (function injectTagSearchPlaceholderStyle(){
         const styleId = 'zs-tag-search-placeholder-style';
@@ -3236,11 +3340,11 @@ function createTagSelectorDialog() {
             styleEl.id = styleId;
             styleEl.textContent = `
                 [data-role="tag-search"]::placeholder {
-                    color: #94a3b8 !important;
+                    color: ${ZT.textFaint} !important;
                     opacity: 1;
                     font-weight: 500;
-                    letter-spacing: 0.3px;
-                    transition: all 0.2s ease;
+                    letter-spacing: 0.2px;
+                    transition: opacity ${ZM.fast} ${ZM.easing};
                 }
                 [data-role="tag-search"].hide-placeholder::placeholder {
                     opacity: 0;
@@ -3255,50 +3359,52 @@ function createTagSelectorDialog() {
 
     applyStyles(clearSearchBtn, {
         ...commonStyles.button.base,
-        ...commonStyles.button.danger,
-        background: 'rgba(239,68,68,0.15)',
-        borderColor: 'rgba(239,68,68,0.35)',
-        color: '#fecaca',
+        background: ZT.errorSoft,
+        borderColor: ZT.errorBorder,
+        color: ZT.error,
         width: 'auto',
-        height: '20px',
-        borderRadius: '4px',
+        height: '18px',
+        minWidth: '0',
+        borderRadius: ZR.pill,
         padding: '0 8px',
         display: 'none',
         lineHeight: '1',
-        fontWeight: '500',
-        fontSize: '11px',
+        fontWeight: '600',
+        fontSize: ZF.micro,
         whiteSpace: 'nowrap'
     });
 
     const clearSearchBtnNormalStyle = {
-        background: 'rgba(239,68,68,0.15)',
-        borderColor: 'rgba(239,68,68,0.35)',
-        color: '#fecaca',
+        background: ZT.errorSoft,
+        borderColor: ZT.errorBorder,
+        color: ZT.error,
         transform: 'translateY(0)'
     };
     
     const clearSearchBtnHoverStyle = {
-        background: 'rgba(239,68,68,0.25)',
-        borderColor: 'rgba(239,68,68,0.5)',
-        color: '#ffb4b4',
-        transform: 'translateY(-1px)'
+        background: ZT.errorSoftHover,
+        borderColor: ZT.errorBorderHover,
+        color: ZT.error,
+        transform: 'translateY(0)'
     };
     
     setupButtonHoverEffect(clearSearchBtn, clearSearchBtnNormalStyle, clearSearchBtnHoverStyle);
 
     searchContainer.addEventListener('click', () => searchInput.focus());
-    const baseBoxShadow = 'none';
-    const baseBorder = '1px solid rgba(59,130,246,0.4)';
+    const baseBorder = `1px solid ${ZT.border}`;
     searchInput.addEventListener('focus', () => {
-        searchContainer.style.border = '1px solid #38bdf8';
-        searchContainer.style.boxShadow = '0 0 0 2px rgba(56,189,248,0.2), inset 0 1px 2px rgba(0,0,0,0.2)';
-        searchContainer.style.background = 'rgba(15,23,42,0.4)';
+        searchContainer.style.border = `1px solid ${ZT.primary}`;
+        searchContainer.style.boxShadow = 'none';
+        searchContainer.style.outline = `2px solid ${ZT.primaryLight}`;
+        searchContainer.style.outlineOffset = '0px';
+        searchContainer.style.background = ZT.glassSoft;
         searchInput.classList.add('hide-placeholder');
     });
     searchInput.addEventListener('blur', () => {
         searchContainer.style.border = baseBorder;
-        searchContainer.style.boxShadow = 'inset 0 1px 2px rgba(0,0,0,0.2), 0 1px 2px rgba(59,130,246,0.1)';
-        searchContainer.style.background = 'rgba(15,23,42,0.3)';
+        searchContainer.style.boxShadow = 'none';
+        searchContainer.style.outline = 'none';
+        searchContainer.style.background = ZT.glassSunken;
         searchInput.classList.remove('hide-placeholder');
     });
 
@@ -3325,32 +3431,32 @@ function createTagSelectorDialog() {
     searchBoxContainer.appendChild(searchContainer);
     closeButtonContainer.appendChild(closeBtn);
 
-    header.appendChild(title);
+    header.appendChild(titleGroup);
     header.appendChild(searchBoxContainer);
     header.appendChild(closeButtonContainer);
 
 
-    const selectedOverview = DOM.div(`background:linear-gradient(135deg,#475569 0%,#334155 100%); display: flex; flex-direction: column; justify-content: center; transition: all 0.3s ease; min-height: 60px;`);
+    const selectedOverview = DOM.div(`background: ${ZT.glassSunken}; border-bottom: 1px solid ${ZT.border}; display: flex; flex-direction: column; justify-content: center; transition: background ${ZM.base} ${ZM.easing}; min-height: 60px; flex-shrink: 0;`);
 
-    const overviewTitle = DOM.div(`padding: 8px 16px; font-weight: 600; color: #e2e8f0; display: flex; justify-content: flex-start; align-items: center; gap: 12px;`);
+    const overviewTitle = DOM.div(`padding: 10px 16px 8px; font-weight: 600; color: ${ZT.textLabel}; font-size: ${ZF.label}; display: flex; justify-content: flex-start; align-items: center; gap: 10px; letter-spacing: 0.02em;`);
 
-    const overviewTitleText = DOM.el('span', `text-align: left; line-height: 1.2; margin-left: 5px;`);
+    const overviewTitleText = DOM.el('span', `text-align: left; line-height: ${ZF.lhTight};`);
     overviewTitleText.innerHTML = $t('selectedTags');
 
 
     const hintText = document.createElement('span');
-    hintText.style.cssText = `color:rgb(0, 225, 255); font-size: 14px; font-weight: 400; font-style: normal;`;
+    hintText.style.cssText = `color: ${ZT.textFaint}; font-size: ${ZF.label}; font-weight: 500; font-style: normal;`;
     hintText.textContent = $t('noTagsSelected');
 
     const selectedCount = document.createElement('span');
-    selectedCount.style.cssText = `background: #4a9eff; color: #fff; padding: 4px 12px; border-radius: 16px; font-size: 12px; font-weight: 600; box-shadow: 0 2px 4px rgba(74,158,255,0.3); display: none;`;
+    selectedCount.style.cssText = `background: ${ZT.primaryDeep}; color: #fff; padding: 2px 10px; border-radius: ${ZR.pill}; font-size: ${ZF.micro}; font-weight: 600; line-height: 1.5; display: none;`;
     selectedCount.textContent = '0';
 
     overviewTitle.appendChild(overviewTitleText);
     overviewTitle.appendChild(hintText);
     overviewTitle.appendChild(selectedCount);
 
-    const selectedTagsList = DOM.div(`display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px 16px 20px; overflow-y: auto; max-height: 340px; display: none; scrollbar-width: thin; scrollbar-color: rgba(96,165,250,0.25) transparent;`);
+    const selectedTagsList = DOM.div(`display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px 16px; overflow-y: auto; max-height: 340px; display: none; scrollbar-width: thin; scrollbar-color: ${ZT.scrollThumb} transparent;`);
     
     const scrollbarStyle = document.createElement('style');
     scrollbarStyle.textContent = `
@@ -3361,16 +3467,16 @@ function createTagSelectorDialog() {
         
         *::-webkit-scrollbar-track {
             background: transparent;
-            border-radius: 3px;
+            border-radius: ${ZR.pill};
         }
         
         *::-webkit-scrollbar-thumb {
-            background: rgba(96,165,250,0.25);
-            border-radius: 3px;
+            background: ${ZT.scrollThumb};
+            border-radius: ${ZR.pill};
         }
         
         *::-webkit-scrollbar-thumb:hover {
-            background: rgba(96,165,250,0.45);
+            background: ${ZT.scrollThumbHover};
         }
     `;
     document.head.appendChild(scrollbarStyle);
@@ -3379,40 +3485,40 @@ function createTagSelectorDialog() {
     selectedOverview.appendChild(selectedTagsList);
 
 
-    const content = DOM.div(`flex: 1; display: flex; overflow: hidden;`);
+    const content = DOM.div(`flex: 1; display: flex; overflow: hidden; background: ${ZT.surface};`);
 
-    const categoryList = DOM.div(`width: 120px; min-width: 120px; max-width: 120px; background: linear-gradient(135deg, #2d3748 0%, #1e293b 100%); overflow-y: auto; backdrop-filter: blur(10px); margin-right: 2px;`);
+    const categoryList = DOM.div(`width: 128px; min-width: 128px; max-width: 128px; background: ${ZT.glassSunken}; overflow-y: auto; border-right: 1px solid ${ZT.border};`);
 
-    const rightPanel = DOM.div(`flex: 1; display: flex; flex-direction: column;`);
+    const rightPanel = DOM.div(`flex: 1; display: flex; flex-direction: column; min-width: 0;`);
 
-    const subCategoryTabs = DOM.div(`background:linear-gradient(135deg,#334155 0%,#1e293b 100%); display: flex; flex-wrap: wrap; overflow: visible; min-height: 45px; backdrop-filter: blur(10px); border: none;`);
+    const subCategoryTabs = DOM.div(`background: ${ZT.glassSunken}; display: flex; flex-wrap: wrap; overflow: visible; min-height: 40px; border-bottom: 1px solid ${ZT.border};`);
 
-    const subSubCategoryTabs = DOM.div(`background:linear-gradient(135deg,#475569 0%,#334155 100%); display: none; flex-wrap: wrap; overflow: visible; min-height: 40px; backdrop-filter: blur(10px); margin-top: 2px; border: none;`);
+    const subSubCategoryTabs = DOM.div(`background: ${ZT.base}; display: none; flex-wrap: wrap; overflow: visible; min-height: 36px; border-bottom: 1px solid ${ZT.border};`);
 
-    const subSubSubCategoryTabs = DOM.div(`background: linear-gradient(135deg, #64748b 0%, #475569 100%); display: none; flex-wrap: wrap; overflow: visible; min-height: 35px; backdrop-filter: blur(10px); margin-top: 2px; border: none;`);
+    const subSubSubCategoryTabs = DOM.div(`background: ${ZT.base}; display: none; flex-wrap: wrap; overflow: visible; min-height: 32px; border-bottom: 1px solid ${ZT.border};`);
 
-    const tagContent = DOM.div(`flex: 1; padding: 10px 10px; overflow-y: auto; background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%); backdrop-filter: blur(10px);`);
+    const tagContent = DOM.div(`flex: 1; padding: 12px; overflow-y: auto; background: ${ZT.surface};`);
 
-    const footer = DOM.div(`background:linear-gradient(135deg,#334155 0%,#1e293b 100%); padding: 0 16px; display: flex; justify-content: flex-start; align-items: center; backdrop-filter: blur(10px); border-radius: 0 0 16px 16px; column-gap: 8px; min-height: 60px; height: 60px; flex-shrink: 0; position: relative;`);
+    const footer = DOM.div(`background: ${ZT.glassSunken}; border-top: 1px solid ${ZT.border}; padding: 0 16px; display: flex; justify-content: flex-start; align-items: center; border-radius: 0 0 ${ZR.lg} ${ZR.lg}; column-gap: 8px; min-height: 56px; height: 56px; flex-shrink: 0; position: relative;`);
 
     const customTagsSection = document.createElement('div');
     customTagsSection.className = 'custom-tags-section';
     customTagsSection.style.cssText = `border: none; padding: 0; background: none; display: none; flex-direction: column; min-width: 280px; width: auto; flex-shrink: 1; flex: none; justify-content: center; align-items: center; height: 100%;`;
 
-    const singleLineContainer = DOM.div(`display: flex; gap: 3px; align-items: center; background: rgba(37,99,235,0.3); border-radius: 8px; box-shadow: 0 4px 15px rgba(37,99,235,0.2), 0 2px 6px rgba(0,0,0,0.15); padding: 4px 8px; position: relative; overflow: hidden; border: 1px solid rgba(59,130,246,0.3); backdrop-filter: blur(8px);`);
+    const singleLineContainer = DOM.div(`display: flex; gap: 6px; align-items: center; background: ${ZT.surface}; border-radius: ${ZR.md}; box-shadow: ${ZS.shadow.control}; padding: 4px 8px; position: relative; overflow: hidden; border: 1px solid ${ZT.line};`);
 
     const styleElement = document.createElement('style');
     styleElement.textContent = `
         .tag-input::placeholder {
-            color: #94a3b8 !important;
+            color: ${ZT.textFaint} !important;
             opacity: 1 !important;
         }
         .tag-input:-ms-input-placeholder {
-            color: #94a3b8 !important;
+            color: ${ZT.textFaint} !important;
             opacity: 1 !important;
         }
         .tag-input::-ms-input-placeholder {
-            color: #94a3b8 !important;
+            color: ${ZT.textFaint} !important;
             opacity: 1 !important;
         }
         .tag-input.hide-placeholder::placeholder {
@@ -3427,34 +3533,37 @@ function createTagSelectorDialog() {
     `;
 
     document.head.appendChild(styleElement);
-    const customTagsTitle = DOM.div(`color: #38bdf8; font-size: 15px; font-weight: 700; text-align: left; letter-spacing: 0.3px; white-space: normal; word-break: break-word; overflow-wrap: anywhere; flex-shrink: 0; padding-right: 2px; margin-right: 2px; text-shadow: 0 1px 2px rgba(0,0,0,0.3);`);
+    const customTagsTitle = DOM.div(`color: ${ZT.primaryLight}; font-size: ${ZF.label}; font-weight: 600; text-align: left; letter-spacing: 0.04em; white-space: nowrap; flex-shrink: 0; padding-right: 2px; margin-right: 2px;`);
 
     customTagsTitle.textContent = $t('customTagsTitle');
-    const verticalSeparator = DOM.div(`width: 1px; height: 25px; background: linear-gradient(to bottom, transparent, rgb(62, 178, 255), transparent); margin: 0 8px; flex-shrink: 0;`);
+    const verticalSeparator = DOM.div(`width: 1px; height: 22px; background: ${ZT.border}; margin: 0 8px; flex-shrink: 0;`);
 
     const inputForm = DOM.div(`display: flex; align-items: center; flex-wrap: nowrap; flex: 1; justify-content: flex-start; gap: 30px;`);
 
     const nameInputContainer = DOM.div(`display: flex; align-items: center; gap: 2px; flex: none; min-width: auto; margin: 0; padding: 0;`);
 
     const nameLabel = document.createElement('label');
-    nameLabel.style.cssText = `color: #ffffff; font-size: 14px; font-weight: 600; white-space: nowrap; min-width: 0; width: fit-content; margin: 0; padding: 0; text-shadow: 0 1px 2px rgba(0,0,0,0.4);`;
+    nameLabel.style.cssText = `color: ${ZT.textLabel}; font-size: ${ZF.label}; font-weight: 600; white-space: nowrap; min-width: 0; width: fit-content; margin: 0; padding: 0;`;
     nameLabel.textContent = $t('tagName');
     const nameInput = document.createElement('input');
     nameInput.className = 'tag-input';
     nameInput.type = 'text';
     nameInput.placeholder = $t('tagNamePlaceholder');
     nameInput.maxLength = 18;
-    nameInput.style.cssText = `background: rgba(15,23,42,0.3); border: 1px solid rgba(59,130,246,0.4); border-radius: 6px; padding: 6px 8px; color: white; font-size: 13px; caret-color: white; outline: none; transition: all 0.3s ease; width: 120px; min-width: 120px; height: 24px; function countChineseAndEnglish(text) { let chineseCount = 0; let englishCount = 0; for (let char of text) { if (/[\u4e00-\u9fa5]/.test(char)) { chineseCount++; } else if (/[a-zA-Z]/.test(char)) { englishCount++; } } return { chinese: chineseCount, english: englishCount }; } function validateCharacterLength(text) { const counts = countChineseAndEnglish(text); if (counts.chinese > 0 && counts.english === 0) { return counts.chinese <= 9; } if (counts.english > 0 && counts.chinese === 0) { return counts.english <= 18; } const mixedCount = counts.chinese + (counts.english * 0.5); return mixedCount <= 9; } nameInput.addEventListener('input', () => { const value = nameInput.value; if (!validateCharacterLength(value)) { let truncatedValue = value; while (truncatedValue.length > 0 && !validateCharacterLength(truncatedValue)) { truncatedValue = truncatedValue.substring(0, truncatedValue.length - 1); } nameInput.value = truncatedValue; } }); margin: 0; box-shadow: inset 0 1px 2px rgba(0,0,0,0.2), 0 1px 2px rgba(59,130,246,0.1);`;
+    nameInput.style.cssText = `background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; padding: 0 8px; color: ${ZT.textBright}; font-family: ${ZS.font}; font-size: ${ZF.label}; caret-color: ${ZT.primaryLight}; outline: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; width: 120px; min-width: 120px; height: ${ZS.controlHeight}; margin: 0; box-sizing: border-box;`;
     nameInput.addEventListener('focus', () => {
-        nameInput.style.borderColor = '#38bdf8';
-        nameInput.style.boxShadow = '0 0 0 2px rgba(56,189,248,0.2), inset 0 1px 2px rgba(0,0,0,0.2)';
-        nameInput.style.background = 'rgba(15,23,42,0.4)';
+        nameInput.style.borderColor = ZT.primary;
+        nameInput.style.boxShadow = 'none';
+        nameInput.style.outline = `2px solid ${ZT.primaryLight}`;
+        nameInput.style.outlineOffset = '0px';
+        nameInput.style.background = ZT.glassSoft;
         nameInput.classList.add('hide-placeholder');
     });
     nameInput.addEventListener('blur', () => {
-        nameInput.style.borderColor = 'rgba(59,130,246,0.4)';
-        nameInput.style.boxShadow = 'inset 0 1px 2px rgba(0,0,0,0.2), 0 1px 2px rgba(59,130,246,0.1)';
-        nameInput.style.background = 'rgba(15,23,42,0.3)';
+        nameInput.style.borderColor = ZT.border;
+        nameInput.style.boxShadow = 'none';
+        nameInput.style.outline = 'none';
+        nameInput.style.background = ZT.glassSunken;
         nameInput.classList.remove('hide-placeholder');
     });
     nameInputContainer.appendChild(nameLabel);
@@ -3463,14 +3572,14 @@ function createTagSelectorDialog() {
     const contentInputContainer = DOM.div(`display: flex; align-items: center; gap: 2px; flex: none; min-width: auto; margin: 0; padding: 0;`);
 
     const contentLabel = document.createElement('label');
-    contentLabel.style.cssText = `color: #ffffff; font-size: 14px; font-weight: 600; white-space: nowrap; min-width: 0; width: fit-content; margin: 0; padding: 0; text-shadow: 0 1px 2px rgba(0,0,0,0.4);`;
+    contentLabel.style.cssText = `color: ${ZT.textLabel}; font-size: ${ZF.label}; font-weight: 600; white-space: nowrap; min-width: 0; width: fit-content; margin: 0; padding: 0;`;
     contentLabel.textContent = $t('tagContent');
     const contentInput = document.createElement('input');
     contentInput.className = 'tag-input';
     contentInput.type = 'text';
     contentInput.placeholder = $t('tagContentPlaceholder');
     contentInput.readOnly = true;
-    contentInput.style.cssText = `background: rgba(15,23,42,0.3); border: 1px solid rgba(59,130,246,0.4); border-radius: 6px; padding: 6px 8px; color: white; font-size: 13px; caret-color: transparent; outline: none; transition: all 0.3s ease; width: 140px; min-width: 140px; height: 24px; margin: 0; box-shadow: inset 0 1px 2px rgba(0,0,0,0.2), 0 1px 2px rgba(59,130,246,0.1); cursor: pointer;`;
+    contentInput.style.cssText = `background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; padding: 0 8px; color: ${ZT.textBright}; font-family: ${ZS.font}; font-size: ${ZF.label}; caret-color: transparent; outline: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; width: 140px; min-width: 140px; height: ${ZS.controlHeight}; margin: 0; box-sizing: border-box; cursor: pointer;`;
 
     let previewPopup = null;
     let previewTextarea = null;
@@ -3479,26 +3588,26 @@ function createTagSelectorDialog() {
         if (previewPopup) return;
 
         previewPopup = document.createElement('div');
-        previewPopup.style.cssText = `position: fixed; background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%); border: 2px solid #3b82f6; border-radius: 12px; padding: 20px 20px 4px 20px; z-index: 10002; display: none; box-shadow: 0 20px 40px rgba(0,0,0,0.6); backdrop-filter: blur(20px);`;
+        previewPopup.style.cssText = `position: fixed; background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 14px 14px 6px 14px; z-index: 10002; display: none; box-shadow: ${ZS.shadow.panel}; backdrop-filter: ${ZS.blur.panel}; -webkit-backdrop-filter: ${ZS.blur.panel};`;
 
         const titleBar = document.createElement('div');
-        titleBar.style.cssText = `display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;`;
+        titleBar.style.cssText = `display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;`;
 
         const title = document.createElement('span');
         title.textContent = $t('enterTagContent');
-        title.style.cssText = `color: #f1f5f9; font-size: 16px; font-weight: 600;`;
+        title.style.cssText = `color: ${ZT.textBright}; font-size: ${ZF.title}; font-weight: 600;`;
 
         const closeButton = document.createElement('button');
         closeButton.textContent = '×';
-        closeButton.style.cssText = `background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); border: 1px solid #dc2626; color: #ffffff; font-size: 16px; font-weight: 700; cursor: pointer; padding: 0; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: all 0.2s ease;`;
+        closeButton.style.cssText = `background: ${ZS.action.danger}; border: 1px solid ${ZS.action.danger}; color: #fff; font-size: ${ZF.title}; font-weight: 600; cursor: pointer; padding: 0; width: ${ZS.controlHeight}; height: ${ZS.controlHeight}; display: flex; align-items: center; justify-content: center; border-radius: ${ZR.sm}; transition: background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
 
         closeButton.addEventListener('mouseenter', () => {
-            closeButton.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
-            closeButton.style.boxShadow = '0 2px 8px rgba(239,68,68,0.4)';
+            closeButton.style.background = ZS.action.dangerHover;
+            closeButton.style.boxShadow = ZS.shadow.control;
         });
 
         closeButton.addEventListener('mouseleave', () => {
-            closeButton.style.background = 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)';
+            closeButton.style.background = ZS.action.danger;
             closeButton.style.boxShadow = 'none';
         });
 
@@ -3512,24 +3621,24 @@ function createTagSelectorDialog() {
         titleBar.appendChild(closeButton);
 
         previewTextarea = document.createElement('textarea');
-        previewTextarea.style.cssText = `width: 100%; height: 350px; background: rgba(15,23,42,0.4); border: 1px solid rgba(59,130,246,0.4); border-radius: 8px; padding: 12px; color: white; font-size: 14px; font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB", sans-serif; resize: none; outline: none; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);`;
+        previewTextarea.style.cssText = `width: 100%; height: 350px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; padding: 10px 12px; color: ${ZT.text}; font-size: ${ZF.body}; font-family: ${ZS.font}; line-height: ${ZF.lhBase}; resize: none; outline: none; box-sizing: border-box;`;
 
         previewTextarea.addEventListener('input', () => {
             contentInput.value = previewTextarea.value;
         });
 
         const charCount = document.createElement('div');
-        charCount.style.cssText = `text-align: right; color: #94a3b8; font-size: 12px; margin-top: 8px; margin-bottom: 0px;`;
+        charCount.style.cssText = `text-align: right; color: ${ZT.textFaint}; font-size: ${ZF.micro}; margin-top: 8px; margin-bottom: 0;`;
 
         previewTextarea.addEventListener('input', () => {
             const length = previewTextarea.value.length;
             charCount.textContent = `字符数: ${length}`;
-            if (length > 100) {
-                charCount.style.color = '#fbbf24';
-            } else if (length > 200) {
-                charCount.style.color = '#ef4444';
+            if (length > 200) {
+                charCount.style.color = ZT.error;
+            } else if (length > 100) {
+                charCount.style.color = ZT.warn;
             } else {
-                charCount.style.color = '#94a3b8';
+                charCount.style.color = ZT.textFaint;
             }
         });
 
@@ -3602,16 +3711,19 @@ function createTagSelectorDialog() {
     });
 
     contentInput.addEventListener('focus', () => {
-        contentInput.style.borderColor = '#38bdf8';
-        contentInput.style.boxShadow = '0 0 0 2px rgba(56,189,248,0.2), inset 0 1px 2px rgba(0,0,0,0.2)';
-        contentInput.style.background = 'rgba(15,23,42,0.4)';
+        contentInput.style.borderColor = ZT.primary;
+        contentInput.style.boxShadow = 'none';
+        contentInput.style.outline = `2px solid ${ZT.primaryLight}`;
+        contentInput.style.outlineOffset = '0px';
+        contentInput.style.background = ZT.glassSoft;
         contentInput.classList.add('hide-placeholder');
     });
 
     contentInput.addEventListener('blur', () => {
-        contentInput.style.borderColor = 'rgba(59,130,246,0.4)';
-        contentInput.style.boxShadow = 'inset 0 1px 2px rgba(0,0,0,0.2), 0 1px 2px rgba(59,130,246,0.1)';
-        contentInput.style.background = 'rgba(15,23,42,0.3)';
+        contentInput.style.borderColor = ZT.border;
+        contentInput.style.boxShadow = 'none';
+        contentInput.style.outline = 'none';
+        contentInput.style.background = ZT.glassSunken;
         contentInput.classList.remove('hide-placeholder');
     });
 
@@ -3626,7 +3738,7 @@ function createTagSelectorDialog() {
 
     const previewLabel = document.createElement('label');
     previewLabel.textContent = $t('previewImage');
-    previewLabel.style.cssText = `color: #ffffff; font-size: 14px; font-weight: 600; white-space: nowrap; margin: 0; padding: 0; text-shadow: 0 1px 2px rgba(0,0,0,0.4); min-width: 50px;`;
+    previewLabel.style.cssText = `color: ${ZT.textLabel}; font-size: ${ZF.label}; font-weight: 600; white-space: nowrap; margin: 0; padding: 0; min-width: 50px;`;
 
     const previewInput = document.createElement('input');
     previewInput.type = 'file';
@@ -3635,49 +3747,49 @@ function createTagSelectorDialog() {
 
     const fileNameDisplay = document.createElement('span');
     fileNameDisplay.textContent = $t('noImageLoaded');
-    fileNameDisplay.style.cssText = `background: rgba(15,23,42,0.3); border: 1px solid rgba(59,130,246,0.4); border-radius: 6px; padding: 6px 8px; color: #94a3b8; font-size: 12px; width: 123px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; display: inline-block; vertical-align: middle; height: 24px; line-height: 12px; cursor: pointer; position: relative; left: -15px;`;
+    fileNameDisplay.style.cssText = `background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; padding: 0 8px; color: ${ZT.textFaint}; font-size: ${ZF.micro}; width: 123px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; display: inline-block; vertical-align: middle; height: ${ZS.controlHeight}; line-height: 22px; cursor: pointer; position: relative; left: -15px; box-sizing: border-box;`;
 
-    const thumbnailWindow = DOM.div(`width: 35px; height: 35px; background: rgba(15,23,42,0.5); border: 1px solid rgba(59,130,246,0.4); border-radius: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-left: -18px; flex-shrink: 0;`);
+    const thumbnailWindow = DOM.div(`width: ${ZS.controlHeight}; height: ${ZS.controlHeight}; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-left: -18px; flex-shrink: 0;`);
 
     const thumbnailImg = document.createElement('img');
-    thumbnailImg.style.cssText = `max-width: 100%; max-height: 100%; object-fit: cover; border-radius: 4px; display: none;`;
+    thumbnailImg.style.cssText = `max-width: 100%; max-height: 100%; object-fit: cover; border-radius: ${ZR.sm}; display: none;`;
 
-    const thumbnailPlaceholder = DOM.div(`width: 100%; height: 100%; background: #6b7280; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #ffffff; font-size: 16px; font-weight: bold;`);
+    const thumbnailPlaceholder = DOM.div(`width: 100%; height: 100%; background: ${ZT.glassSoft}; border-radius: ${ZR.sm}; display: flex; align-items: center; justify-content: center; color: ${ZT.textGhost}; font-size: ${ZF.label}; font-weight: 600;`);
     thumbnailPlaceholder.innerHTML = '✕';
 
     thumbnailWindow.appendChild(thumbnailImg);
     thumbnailWindow.appendChild(thumbnailPlaceholder);
 
-   const actionButton = DOM.btn(`background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%); border: 1px solid rgba(59,130,246,0.7); color: #ffffff; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.3s ease; height: 26px; margin-left: 0px; white-space: nowrap; text-shadow: 0 1px 1px rgba(0,0,0,0.3);`, $t('load'));
+   const actionButton = DOM.btn(`background: ${ZS.action.primary}; border: 1px solid ${ZS.action.primary}; color: #fff; padding: 0 10px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.label}; font-weight: 600; line-height: 1; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; height: ${ZS.controlHeight}; margin-left: 0; white-space: nowrap;`, $t('load'));
     function updateActionButton() {
         if (currentPreviewImage) {            actionButton.textContent = $t('clear');
-            actionButton.style.background = 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)';
-            actionButton.style.borderColor = 'rgba(220,38,38,0.8)';
+            actionButton.style.background = ZS.action.danger;
+            actionButton.style.borderColor = ZS.action.danger;
         } else {            actionButton.textContent = $t('load');
-            actionButton.style.background = 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%)';
-            actionButton.style.borderColor = 'rgba(59,130,246,0.7)';
+            actionButton.style.background = ZS.action.primary;
+            actionButton.style.borderColor = ZS.action.primary;
         }
     }
 
     actionButton.addEventListener('mouseenter', () => {
-        if (currentPreviewImage) {            actionButton.style.background = 'linear-gradient(135deg, #f87171 0%, #ef4444 100%)';
-            actionButton.style.boxShadow = '0 2px 8px rgba(239,68,68,0.4)';
-            actionButton.style.borderColor = 'rgba(248,113,113,0.8)';
+        if (currentPreviewImage) {            actionButton.style.background = ZS.action.dangerHover;
+            actionButton.style.boxShadow = ZS.shadow.control;
+            actionButton.style.borderColor = ZS.action.dangerHover;
         } else {
-            actionButton.style.background = 'linear-gradient(135deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%)';
-            actionButton.style.boxShadow = '0 2px 4px rgba(59,130,246,0.2), 0 1px 2px rgba(0,0,0,0.1)';
-            actionButton.style.borderColor = 'rgba(59,130,246,0.5)';
+            actionButton.style.background = ZS.action.primaryHover;
+            actionButton.style.boxShadow = ZS.shadow.control;
+            actionButton.style.borderColor = ZS.action.primaryHover;
         }
     });
 
     actionButton.addEventListener('mouseleave', () => {
         if (currentPreviewImage) {
-            actionButton.style.background = 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)';
-            actionButton.style.borderColor = 'rgba(220,38,38,0.8)';
+            actionButton.style.background = ZS.action.danger;
+            actionButton.style.borderColor = ZS.action.danger;
             actionButton.style.boxShadow = 'none';
         } else {
-            actionButton.style.background = 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 50%, #1e40af 100%)';
-            actionButton.style.borderColor = 'rgba(59,130,246,0.7)';
+            actionButton.style.background = ZS.action.primary;
+            actionButton.style.borderColor = ZS.action.primary;
             actionButton.style.boxShadow = 'none';
         }
     });
@@ -3688,7 +3800,7 @@ function createTagSelectorDialog() {
             currentPreviewImageName = null;   
             previewInput.value = '';         
             fileNameDisplay.textContent = $t('noImageLoaded');
-            fileNameDisplay.style.color = '#94a3b8';         
+            fileNameDisplay.style.color = ZT.textFaint;
             thumbnailImg.style.display = 'none';
             thumbnailPlaceholder.style.display = 'flex';
             updateActionButton();
@@ -3705,7 +3817,7 @@ function createTagSelectorDialog() {
                 currentPreviewImage = event.target.result;
                 currentPreviewImageName = file.name;
                 fileNameDisplay.textContent = file.name;
-                fileNameDisplay.style.color = '#e2e8f0';
+                fileNameDisplay.style.color = ZT.textBright;
                 thumbnailImg.src = currentPreviewImage;
                 thumbnailImg.style.display = 'block';
                 thumbnailPlaceholder.style.display = 'none';
@@ -3715,7 +3827,7 @@ function createTagSelectorDialog() {
         }
     });
 
-    const previewSeparator = DOM.div(`width: 1px; height: 25px; background: linear-gradient(to bottom, transparent, rgb(62, 178, 255), transparent); margin: 0 6px; flex-shrink: 0;`);
+    const previewSeparator = DOM.div(`width: 1px; height: 22px; background: ${ZT.border}; margin: 0 6px; flex-shrink: 0;`);
 
     previewContainer.appendChild(previewLabel);
     previewContainer.appendChild(fileNameDisplay);
@@ -3724,16 +3836,17 @@ function createTagSelectorDialog() {
     previewContainer.appendChild(previewSeparator);
     previewContainer.appendChild(previewInput);
 
-    const addButton = DOM.btn(`background: linear-gradient(135deg, #059669 0%, #047857 100%); border: 1px solid rgba(16,185,129,0.7); color: #ffffff; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.3s ease; height: 26px; width: 70px; min-width: 70px; white-space: nowrap; text-shadow: 0 1px 1px rgba(0,0,0,0.3); text-align: center; margin-left: -28px; flex-shrink: 0;`, $t('saveTag'));
+    const addButton = DOM.btn(`background: ${ZS.action.success}; border: 1px solid ${ZS.action.success}; color: #fff; padding: 0 10px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.label}; font-weight: 600; line-height: 1; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; height: ${ZS.controlHeight}; width: 70px; min-width: 70px; white-space: nowrap; text-align: center; margin-left: -28px; flex-shrink: 0;`, $t('saveTag'));
     addButton.addEventListener('mouseenter', () => {
-        addButton.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-        addButton.style.boxShadow = '0 2px 4px rgba(16,185,129,0.2), 0 1px 2px rgba(0,0,0,0.1)';
-        addButton.style.borderColor = 'rgba(16,185,129,0.5)';
+        addButton.style.background = ZS.action.successHover;
+        addButton.style.boxShadow = ZS.shadow.control;
+        addButton.style.borderColor = ZS.action.successHover;
         addButton.style.transform = 'none';
     });
     addButton.addEventListener('mouseleave', () => {
-        addButton.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
-        addButton.style.borderColor = 'rgba(16,185,129,0.7)';
+        addButton.style.background = ZS.action.success;
+        addButton.style.borderColor = ZS.action.success;
+        addButton.style.boxShadow = 'none';
         addButton.style.transform = 'none';
     });
 
@@ -3779,7 +3892,7 @@ function createTagSelectorDialog() {
                 }
                 if (fileNameDisplay) {
                     fileNameDisplay.textContent = $t('noImageLoaded');
-                    fileNameDisplay.style.color = '#94a3b8';
+                    fileNameDisplay.style.color = ZT.textFaint;
                 }
                 
                 updateActionButton();
@@ -3825,18 +3938,8 @@ function createTagSelectorDialog() {
     const clearButtonContainer = DOM.div(`display: flex; align-items: center; position: absolute; left: 50%;  top: 50%; transform: translate(-50%, -50%);  margin-left: 0; z-index: 10; gap: 12px;`);
 
     const quickRandomBtn = document.createElement('button');
-    quickRandomBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('quickRandom')}</span>`;
-    quickRandomBtn.style.cssText = `background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); border: 1px solid rgba(139,92,246,0.7); color: #ffffff; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; height: 35px; width: auto; min-width: 90px; white-space: nowrap; font-size: 14px;`;
-    quickRandomBtn.addEventListener('mouseenter', () => {
-        quickRandomBtn.style.background = 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)';
-        quickRandomBtn.style.boxShadow = '0 4px 8px rgba(139,92,246,0.4)';
-        quickRandomBtn.style.transform = 'none';
-    });
-    quickRandomBtn.addEventListener('mouseleave', () => {
-        quickRandomBtn.style.background = 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)';
-        quickRandomBtn.style.boxShadow = 'none';
-        quickRandomBtn.style.transform = 'none';
-    });
+    quickRandomBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('quickRandom')}</span>`;
+    applyFooterButtonStyle(quickRandomBtn, ZS.action.primary, ZS.action.primaryHover);
     quickRandomBtn.onclick = () => {
         if (window.generateRandomCombination) {
             window.generateRandomCombination();
@@ -3844,37 +3947,15 @@ function createTagSelectorDialog() {
     };
 
     const restoreBtn = document.createElement('button');
-    restoreBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('restoreSelection')}</span>`;
-    restoreBtn.style.cssText = `background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%); border: 1px solid rgba(14,165,233,0.7); color: #ffffff; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; height: 35px; width: auto; min-width: 90px; white-space: nowrap; font-size: 14px;`;
-    restoreBtn.addEventListener('mouseenter', () => {
-        restoreBtn.style.background = 'linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%)';
-        restoreBtn.style.boxShadow = '0 4px 8px rgba(14,165,233,0.4)';
-        restoreBtn.style.transform = 'none';
-    });
-    restoreBtn.addEventListener('mouseleave', () => {
-        restoreBtn.style.background = 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)';
-        restoreBtn.style.boxShadow = 'none';
-        restoreBtn.style.transform = 'none';
-    });
+    restoreBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('restoreSelection')}</span>`;
+    applyFooterButtonStyle(restoreBtn, ZS.action.success, ZS.action.successHover);
     restoreBtn.onclick = () => {
         restoreSelectedTags();
     };
 
     const clearBtn = document.createElement('button');
-    clearBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('clearSelection')}</span>`;
-    clearBtn.style.cssText = `background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); border: 1px solid rgba(220,38,38,0.8); color: #ffffff; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; height: 35px; width: auto; min-width: 70px; white-space: nowrap; font-size: 14px;`;
-    clearBtn.addEventListener('mouseenter', () => {
-        clearBtn.style.background = 'linear-gradient(135deg, #f87171 0%, #ef4444 100%)';
-        clearBtn.style.color = '#ffffff';
-        clearBtn.style.borderColor = 'rgba(248,113,113,0.8)';
-        clearBtn.style.transform = 'none';
-    });
-    clearBtn.addEventListener('mouseleave', () => {
-        clearBtn.style.background = 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)';
-        clearBtn.style.color = '#ffffff';
-        clearBtn.style.borderColor = 'rgba(220,38,38,0.8)';
-        clearBtn.style.transform = 'none';
-    });
+    clearBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('clearSelection')}</span>`;
+    applyFooterButtonStyle(clearBtn, ZS.action.danger, ZS.action.dangerHover);
     clearBtn.onclick = () => {
         if (tagSelectorDialog.activeCategory === '随机标签') {
             if (!window.selectedTags || window.selectedTags.size === 0) {
@@ -3886,32 +3967,32 @@ function createTagSelectorDialog() {
 
     const characterFetchBtn = document.createElement('button');
     characterFetchBtn.id = 'character-fetch-btn';
-    characterFetchBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('characterFetchBtn')}</span>`;
-    characterFetchBtn.style.cssText = `background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); border: 1px solid rgba(139,92,246,0.7); color: #ffffff; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; height: 35px; width: auto; min-width: 90px; white-space: nowrap; font-size: 14px; display: none;`;
+    characterFetchBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('characterFetchBtn')}</span>`;
+    characterFetchBtn.style.cssText = `background: ${ZS.action.neutral}; border: 1px solid ${ZS.action.neutral}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; display: none;`;
     characterFetchBtn.addEventListener('mouseenter', () => {
-        characterFetchBtn.style.background = 'linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%)';
-        characterFetchBtn.style.boxShadow = '0 4px 8px rgba(139,92,246,0.4)';
-        characterFetchBtn.style.transform = 'none';
+        characterFetchBtn.style.background = ZS.action.neutralHover;
+        characterFetchBtn.style.borderColor = ZS.action.neutralHover;
+        characterFetchBtn.style.boxShadow = ZS.shadow.control;
     });
     characterFetchBtn.addEventListener('mouseleave', () => {
-        characterFetchBtn.style.background = 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)';
+        characterFetchBtn.style.background = ZS.action.neutral;
+        characterFetchBtn.style.borderColor = ZS.action.neutral;
         characterFetchBtn.style.boxShadow = 'none';
-        characterFetchBtn.style.transform = 'none';
     });
 
     const characterAddBtn = document.createElement('button');
     characterAddBtn.id = 'character-add-btn';
-    characterAddBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('characterAddToTags')}</span>`;
-    characterAddBtn.style.cssText = `background: linear-gradient(135deg, #059669 0%, #047857 100%); border: 1px solid rgba(16,185,129,0.7); color: #ffffff; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; height: 35px; width: auto; min-width: 90px; white-space: nowrap; font-size: 14px; display: none;`;
+    characterAddBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('characterAddToTags')}</span>`;
+    characterAddBtn.style.cssText = `background: ${ZS.action.success}; border: 1px solid ${ZS.action.success}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; display: none;`;
     characterAddBtn.addEventListener('mouseenter', () => {
-        characterAddBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-        characterAddBtn.style.boxShadow = '0 4px 8px rgba(16,185,129,0.4)';
-        characterAddBtn.style.transform = 'none';
+        characterAddBtn.style.background = ZS.action.successHover;
+        characterAddBtn.style.borderColor = ZS.action.successHover;
+        characterAddBtn.style.boxShadow = ZS.shadow.control;
     });
     characterAddBtn.addEventListener('mouseleave', () => {
-        characterAddBtn.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
+        characterAddBtn.style.background = ZS.action.success;
+        characterAddBtn.style.borderColor = ZS.action.success;
         characterAddBtn.style.boxShadow = 'none';
-        characterAddBtn.style.transform = 'none';
     });
 
     clearButtonContainer.appendChild(quickRandomBtn);
@@ -4262,13 +4343,13 @@ function showAdultUnlockDialog(onUnlock) {
     const locale = getLocale();
     const isZh = locale === 'zh';
 
-    const overlay = DOM.div(`position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 20000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px);`);
+    const overlay = DOM.div(`position: fixed; inset: 0; z-index: 20000; display: flex; align-items: center; justify-content: center; background: ${ZT.overlay}; backdrop-filter: ${ZS.blur.control};`);
 
-    const dialog = DOM.div(`background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%); border: 2px solid #ef4444; border-radius: 16px; padding: 24px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);`);
+    const dialog = DOM.div(`background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.errorBorder}; border-radius: ${ZR.lg}; padding: 20px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; box-shadow: ${ZS.shadow.panel};`);
 
     const title = document.createElement('h2');
     title.textContent = $t('adultContentWarning');
-    title.style.cssText = `color: #ef4444; font-size: 20px; font-weight: 700; margin: 0 0 16px 0; text-align: center;`;
+    title.style.cssText = `color: ${ZT.textBright}; font-size: ${ZF.display}; font-weight: 600; margin: 0 0 14px 0; text-align: center;`;
 
     const warning = document.createElement('div');
     warning.innerHTML = `
@@ -4315,12 +4396,12 @@ function showAdultUnlockDialog(onUnlock) {
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.id = 'adult-consent-checkbox';
-    checkbox.style.cssText = `width: 18px; height: 18px; margin-top: 2px; cursor: pointer; accent-color: #ef4444;`;
+    checkbox.style.cssText = `width: 16px; height: 16px; margin-top: 2px; cursor: pointer; accent-color: ${ZT.error};`;
 
     const checkboxLabel = document.createElement('label');
     checkboxLabel.htmlFor = 'adult-consent-checkbox';
     checkboxLabel.textContent = $t('adultContentAgreement');
-    checkboxLabel.style.cssText = `color: #e2e8f0; font-size: 13px; line-height: 1.5; cursor: pointer;`;
+    checkboxLabel.style.cssText = `color: ${ZT.text}; font-size: ${ZF.label}; line-height: ${ZF.lhBase}; cursor: pointer;`;
 
     checkboxContainer.appendChild(checkbox);
     checkboxContainer.appendChild(checkboxLabel);
@@ -4339,13 +4420,13 @@ function showAdultUnlockDialog(onUnlock) {
     textInput.placeholder = isZh ? '请输入上方验证码' : 'Enter the code above';
     textInput.autocomplete = 'off';
     textInput.spellcheck = false;
-    textInput.style.cssText = `width: 100%; padding: 10px 12px; border: 1px solid rgba(239,68,68,0.4); border-radius: 6px; background: rgba(15,23,42,0.8); color: #e2e8f0; font-size: 14px; box-sizing: border-box; transition: all 0.2s; user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;`;
+    textInput.style.cssText = `width: 100%; padding: 0 12px; height: 30px; border: 1px solid ${ZT.errorBorder}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-family: ${ZS.font}; font-size: ${ZF.label}; box-sizing: border-box; outline: none; transition: border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; user-select: none; -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none;`;
     textInput.onfocus = () => {
-        textInput.style.borderColor = '#ef4444';
-        textInput.style.boxShadow = '0 0 0 3px rgba(239,68,68,0.2)';
+        textInput.style.borderColor = ZT.error;
+        textInput.style.boxShadow = ZT.errorSoft;
     };
     textInput.onblur = () => {
-        textInput.style.borderColor = 'rgba(239,68,68,0.4)';
+        textInput.style.borderColor = ZT.errorBorder;
         textInput.style.boxShadow = 'none';
     };
     textInput.onpaste = (e) => {
@@ -4369,18 +4450,18 @@ function showAdultUnlockDialog(onUnlock) {
     inputContainer.appendChild(textInput);
 
     const errorMsg = document.createElement('div');
-    errorMsg.style.cssText = `color: #ef4444; font-size: 12px; margin-top: 4px; min-height: 18px; display: none;`;
+    errorMsg.style.cssText = `color: ${ZT.error}; font-size: ${ZF.micro}; margin-top: 4px; min-height: 18px; display: none;`;
 
     const buttonContainer = DOM.div(`display: flex; gap: 12px; justify-content: center;`);
 
-    const cancelBtn = DOM.btn(`padding: 10px 24px; border: 1px solid rgba(148,163,184,0.4); border-radius: 8px; background: transparent; color: #94a3b8; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;`, $t('cancel'));
+    const cancelBtn = DOM.btn(`padding: 0 20px; height: 30px; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.md}; background: transparent; color: ${ZT.textDim}; font-size: ${ZF.label}; font-weight: 600; font-family: ${ZS.font}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing};`, $t('cancel'));
     cancelBtn.onmouseenter = () => {
-        cancelBtn.style.background = 'rgba(148,163,184,0.1)';
-        cancelBtn.style.color = '#e2e8f0';
+        cancelBtn.style.background = ZT.glassHover;
+        cancelBtn.style.color = ZT.textBright;
     };
     cancelBtn.onmouseleave = () => {
         cancelBtn.style.background = 'transparent';
-        cancelBtn.style.color = '#94a3b8';
+        cancelBtn.style.color = ZT.textDim;
     };
     cancelBtn.onclick = () => {
         if (countdownInterval) {
@@ -4392,7 +4473,7 @@ function showAdultUnlockDialog(onUnlock) {
     const confirmBtn = document.createElement('button');
     confirmBtn.textContent = $t('confirmOpen') + ' (12)';
     confirmBtn.disabled = true;
-    confirmBtn.style.cssText = `padding: 10px 24px; border: none; border-radius: 8px; background: #475569; color: #fff; font-size: 14px; font-weight: 500; cursor: not-allowed; transition: all 0.2s; opacity: 0.5;`;
+    confirmBtn.style.cssText = `padding: 0 20px; height: 30px; border: 1px solid ${ZS.action.neutral}; border-radius: ${ZR.md}; background: ${ZS.action.neutral}; color: #fff; font-size: ${ZF.label}; font-weight: 600; font-family: ${ZS.font}; cursor: not-allowed; transition: background ${ZM.fast} ${ZM.easing}; opacity: 0.5;`;
 
     let countdown = 12;
     let countdownInterval = null;
@@ -4420,7 +4501,8 @@ function showAdultUnlockDialog(onUnlock) {
         const canConfirm = isChecked && isTextValid && countdownFinished;
 
         confirmBtn.disabled = !canConfirm;
-        confirmBtn.style.background = canConfirm ? '#ef4444' : '#475569';
+        confirmBtn.style.background = canConfirm ? ZS.action.danger : ZS.action.neutral;
+        confirmBtn.style.borderColor = canConfirm ? ZS.action.danger : ZS.action.neutral;
         confirmBtn.style.cursor = canConfirm ? 'pointer' : 'not-allowed';
         confirmBtn.style.opacity = canConfirm ? '1' : '0.5';
     }
@@ -4434,13 +4516,13 @@ function showAdultUnlockDialog(onUnlock) {
 
     confirmBtn.onmouseenter = () => {
         if (!confirmBtn.disabled) {
-            confirmBtn.style.background = '#dc2626';
+            confirmBtn.style.background = ZS.action.dangerHover;
             confirmBtn.style.transform = 'scale(1.02)';
         }
     };
     confirmBtn.onmouseleave = () => {
         if (!confirmBtn.disabled) {
-            confirmBtn.style.background = '#ef4444';
+            confirmBtn.style.background = ZS.action.danger;
             confirmBtn.style.transform = 'scale(1)';
         }
     };
@@ -4453,7 +4535,7 @@ function showAdultUnlockDialog(onUnlock) {
                     : `Invalid code, attempts remaining: ${ADULT_MAX_FAILED_ATTEMPTS - adultFailedAttempts}`;
                 errorMsg.style.display = 'block';
                 textInput.value = '';
-                textInput.style.borderColor = '#ef4444';
+                textInput.style.borderColor = ZT.error;
                 updateConfirmButton();
 
                 if (adultFailedAttempts >= ADULT_MAX_FAILED_ATTEMPTS) {
@@ -4490,41 +4572,43 @@ function showAdultUnlockDialog(onUnlock) {
 }
 
 function showConfirmDialog(titleText, messageText, onConfirm, confirmText = '确定', cancelText = '取消') {
-    const overlay = DOM.div(`position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 20000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px);`);
+    const overlay = DOM.div(`position: fixed; inset: 0; z-index: 20000; display: flex; align-items: center; justify-content: center; background: ${ZT.overlay}; backdrop-filter: ${ZS.blur.control};`);
 
-    const dialog = DOM.div(`background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%); border: 2px solid #3b82f6; border-radius: 16px; padding: 24px; max-width: 400px; width: 90%; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);`);
+    const dialog = DOM.div(`background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 20px; max-width: 400px; width: 90%; box-shadow: ${ZS.shadow.panel};`);
 
     const title = document.createElement('h2');
     title.textContent = titleText;
-    title.style.cssText = `color: #3b82f6; font-size: 18px; font-weight: 700; margin: 0 0 16px 0; text-align: center;`;
+    title.style.cssText = `color: ${ZT.textBright}; font-size: ${ZF.title}; font-weight: 600; margin: 0 0 12px 0; text-align: center;`;
 
     const message = document.createElement('div');
     message.textContent = messageText;
-    message.style.cssText = `color: #e2e8f0; font-size: 14px; line-height: 1.6; margin-bottom: 20px; text-align: center;`;
+    message.style.cssText = `color: ${ZT.textDim}; font-size: ${ZF.body}; line-height: ${ZF.lhBase}; margin-bottom: 20px; text-align: center;`;
 
     const buttonContainer = DOM.div(`display: flex; gap: 12px; justify-content: center;`);
 
-    const cancelBtn = DOM.btn(`padding: 10px 24px; border: 1px solid rgba(148,163,184,0.4); border-radius: 8px; background: transparent; color: #94a3b8; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;`, cancelText);
+    const cancelBtn = DOM.btn(`padding: 0 20px; height: 30px; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.md}; background: transparent; color: ${ZT.textDim}; font-size: ${ZF.label}; font-weight: 600; font-family: ${ZS.font}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing};`, cancelText);
     cancelBtn.onmouseenter = () => {
-        cancelBtn.style.background = 'rgba(148,163,184,0.1)';
-        cancelBtn.style.color = '#e2e8f0';
+        cancelBtn.style.background = ZT.glassHover;
+        cancelBtn.style.color = ZT.textBright;
     };
     cancelBtn.onmouseleave = () => {
         cancelBtn.style.background = 'transparent';
-        cancelBtn.style.color = '#94a3b8';
+        cancelBtn.style.color = ZT.textDim;
     };
     cancelBtn.onclick = () => {
         document.body.removeChild(overlay);
     };
 
-    const confirmBtn = DOM.btn(`padding: 10px 24px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;`, confirmText);
+    const confirmBtn = DOM.btn(`padding: 0 20px; height: 30px; border: 1px solid ${ZS.action.primary}; border-radius: ${ZR.md}; background: ${ZS.action.primary}; color: #fff; font-size: ${ZF.label}; font-weight: 600; font-family: ${ZS.font}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`, confirmText);
     confirmBtn.onmouseenter = () => {
-        confirmBtn.style.background = '#2563eb';
-        confirmBtn.style.transform = 'scale(1.02)';
+        confirmBtn.style.background = ZS.action.primaryHover;
+        confirmBtn.style.borderColor = ZS.action.primaryHover;
+        confirmBtn.style.boxShadow = ZS.shadow.control;
     };
     confirmBtn.onmouseleave = () => {
-        confirmBtn.style.background = '#3b82f6';
-        confirmBtn.style.transform = 'scale(1)';
+        confirmBtn.style.background = ZS.action.primary;
+        confirmBtn.style.borderColor = ZS.action.primary;
+        confirmBtn.style.boxShadow = 'none';
     };
     confirmBtn.onclick = () => {
         document.body.removeChild(overlay);
@@ -4542,41 +4626,43 @@ function showConfirmDialog(titleText, messageText, onConfirm, confirmText = '确
 }
 
 function showAdultCloseConfirmDialog(onConfirm) {
-    const overlay = DOM.div(`position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 20000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px);`);
+    const overlay = DOM.div(`position: fixed; inset: 0; z-index: 20000; display: flex; align-items: center; justify-content: center; background: ${ZT.overlay}; backdrop-filter: ${ZS.blur.control};`);
 
-    const dialog = DOM.div(`background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%); border: 2px solid #3b82f6; border-radius: 16px; padding: 24px; max-width: 400px; width: 90%; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);`);
+    const dialog = DOM.div(`background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 20px; max-width: 400px; width: 90%; box-shadow: ${ZS.shadow.panel};`);
 
     const title = document.createElement('h2');
     title.textContent = $t('confirmCloseAdultTitle');
-    title.style.cssText = `color: #3b82f6; font-size: 18px; font-weight: 700; margin: 0 0 16px 0; text-align: center;`;
+    title.style.cssText = `color: ${ZT.textBright}; font-size: ${ZF.title}; font-weight: 600; margin: 0 0 12px 0; text-align: center;`;
 
     const message = document.createElement('div');
     message.textContent = $t('confirmCloseAdultMessage');
-    message.style.cssText = `color: #e2e8f0; font-size: 14px; line-height: 1.6; margin-bottom: 20px; text-align: center;`;
+    message.style.cssText = `color: ${ZT.textDim}; font-size: ${ZF.body}; line-height: ${ZF.lhBase}; margin-bottom: 20px; text-align: center;`;
 
     const buttonContainer = DOM.div(`display: flex; gap: 12px; justify-content: center;`);
 
-    const cancelBtn = DOM.btn(`padding: 10px 24px; border: 1px solid rgba(148,163,184,0.4); border-radius: 8px; background: transparent; color: #94a3b8; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;`, $t('confirmCloseAdultCancel'));
+    const cancelBtn = DOM.btn(`padding: 0 20px; height: 30px; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.md}; background: transparent; color: ${ZT.textDim}; font-size: ${ZF.label}; font-weight: 600; font-family: ${ZS.font}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing};`, $t('confirmCloseAdultCancel'));
     cancelBtn.onmouseenter = () => {
-        cancelBtn.style.background = 'rgba(148,163,184,0.1)';
-        cancelBtn.style.color = '#e2e8f0';
+        cancelBtn.style.background = ZT.glassHover;
+        cancelBtn.style.color = ZT.textBright;
     };
     cancelBtn.onmouseleave = () => {
         cancelBtn.style.background = 'transparent';
-        cancelBtn.style.color = '#94a3b8';
+        cancelBtn.style.color = ZT.textDim;
     };
     cancelBtn.onclick = () => {
         document.body.removeChild(overlay);
     };
 
-    const confirmBtn = DOM.btn(`padding: 10px 24px; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;`, $t('confirmCloseAdultConfirm'));
+    const confirmBtn = DOM.btn(`padding: 0 20px; height: 30px; border: 1px solid ${ZS.action.primary}; border-radius: ${ZR.md}; background: ${ZS.action.primary}; color: #fff; font-size: ${ZF.label}; font-weight: 600; font-family: ${ZS.font}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`, $t('confirmCloseAdultConfirm'));
     confirmBtn.onmouseenter = () => {
-        confirmBtn.style.background = '#2563eb';
-        confirmBtn.style.transform = 'scale(1.02)';
+        confirmBtn.style.background = ZS.action.primaryHover;
+        confirmBtn.style.borderColor = ZS.action.primaryHover;
+        confirmBtn.style.boxShadow = ZS.shadow.control;
     };
     confirmBtn.onmouseleave = () => {
-        confirmBtn.style.background = '#3b82f6';
-        confirmBtn.style.transform = 'scale(1)';
+        confirmBtn.style.background = ZS.action.primary;
+        confirmBtn.style.borderColor = ZS.action.primary;
+        confirmBtn.style.boxShadow = 'none';
     };
     confirmBtn.onclick = () => {
         document.body.removeChild(overlay);
@@ -4614,18 +4700,18 @@ function saveNodeSettings(settings) {
 }
 
 function createSettingsToggle(initialEnabled, onChange) {
-    const toggle = DOM.div(`display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 4px 10px; border-radius: 5px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); flex-shrink: 0;`);
+    const toggle = DOM.div(`display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 3px 10px; border-radius: ${ZR.sm}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}; flex-shrink: 0;`);
     let enabled = initialEnabled;
 
     const updateStyle = () => {
-        toggle.style.background = enabled ? 'rgba(59,130,246,0.85)' : 'rgba(100,116,139,0.3)';
-        toggle.style.border = `1px solid ${enabled ? 'rgba(59,130,246,0.9)' : 'rgba(100,116,139,0.5)'}`;
+        toggle.style.background = enabled ? ZS.action.primary : ZT.glassSunken;
+        toggle.style.border = `1px solid ${enabled ? ZS.action.primary : ZT.border}`;
         toggleText.textContent = enabled ? $t('adultContentEnabled') : $t('adultContentDisabled');
-        toggleText.style.color = enabled ? '#ffffff' : '#94a3b8';
+        toggleText.style.color = enabled ? '#fff' : ZT.textFaint;
     };
 
     const toggleText = document.createElement('span');
-    toggleText.style.cssText = `font-size: 11px; font-weight: 500; transition: all 0.3s ease; white-space: nowrap;`;
+    toggleText.style.cssText = `font-size: ${ZF.micro}; font-weight: 600; transition: color ${ZM.fast} ${ZM.easing}; white-space: nowrap;`;
     toggle.appendChild(toggleText);
     updateStyle();
 
@@ -4636,12 +4722,10 @@ function createSettingsToggle(initialEnabled, onChange) {
     };
 
     toggle.onmouseenter = () => {
-        toggle.style.transform = 'scale(1.05)';
-        toggle.style.background = enabled ? 'rgba(37,99,235,0.95)' : 'rgba(100,116,139,0.45)';
+        toggle.style.background = enabled ? ZS.action.primaryHover : ZT.glassHover;
     };
     toggle.onmouseleave = () => {
-        toggle.style.transform = 'scale(1)';
-        toggle.style.background = enabled ? 'rgba(59,130,246,0.85)' : 'rgba(100,116,139,0.3)';
+        toggle.style.background = enabled ? ZS.action.primary : ZT.glassSunken;
     };
 
     return toggle;
@@ -5054,24 +5138,24 @@ function showSettingsDropdown(anchorEl) {
 
     const panel = document.createElement('div');
     panel.id = 'settings-dropdown-panel';
-    panel.style.cssText = `position: fixed; background: linear-gradient(135deg, #475569 0%, #334155 100%); border: 1px solid rgba(148,163,184,0.3); border-radius: 10px; padding: 14px; width: 320px; color: #e2e8f0; box-shadow: 0 12px 40px rgba(0,0,0,0.5); z-index: 10001; display: flex; flex-direction: column; overflow: hidden; gap: 8px;`;
+    panel.style.cssText = `position: fixed; background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 12px; width: 320px; color: ${ZT.text}; box-shadow: ${ZS.shadow.panel}; backdrop-filter: ${ZS.blur.control}; z-index: 10001; display: flex; flex-direction: column; overflow: hidden; gap: 8px;`;
 
     const rect = anchorEl.getBoundingClientRect();
     panel.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
     panel.style.left = rect.left + 'px';
 
-    const header = DOM.div(`font-size: 14px; font-weight: 600; color: #e2e8f0; margin-bottom: 4px; text-align: center;`);
+    const header = DOM.div(`font-size: ${ZF.title}; font-weight: 600; color: ${ZT.textBright}; margin-bottom: 2px; text-align: left;`);
     header.textContent = $t('nodeSettings');
     panel.appendChild(header);
 
     const nodeSettings = loadNodeSettings();
 
-    const insertBtnRow = DOM.div(`display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: rgba(30,41,59,0.5); border: 1px solid rgba(148,163,184,0.15); border-radius: 8px; transition: all 0.2s ease;`);
-    const insertBtnLeft = DOM.div(`display: flex; flex-direction: column; gap: 1px;`);
-    const insertBtnLabel = DOM.span(`font-size: 13px; font-weight: 500; color: #e2e8f0;`);
+    const insertBtnRow = DOM.div(`display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm};`);
+    const insertBtnLeft = DOM.div(`display: flex; flex-direction: column; gap: 2px;`);
+    const insertBtnLabel = DOM.span(`font-size: ${ZF.label}; font-weight: 600; color: ${ZT.text};`);
     insertBtnLabel.textContent = $t('showInsertBtn');
     insertBtnLeft.appendChild(insertBtnLabel);
-    const insertBtnDesc = DOM.span(`font-size: 11px; color: #64748b;`);
+    const insertBtnDesc = DOM.span(`font-size: ${ZF.micro}; color: ${ZT.textFaint};`);
     insertBtnDesc.textContent = $t('showInsertBtnDesc');
     insertBtnLeft.appendChild(insertBtnDesc);
     insertBtnRow.appendChild(insertBtnLeft);
@@ -5083,12 +5167,12 @@ function showSettingsDropdown(anchorEl) {
     insertBtnRow.appendChild(insertBtnToggle);
     panel.appendChild(insertBtnRow);
 
-    const clearBtnRow = DOM.div(`display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: rgba(30,41,59,0.5); border: 1px solid rgba(148,163,184,0.15); border-radius: 8px; transition: all 0.2s ease;`);
-    const clearBtnLeft = DOM.div(`display: flex; flex-direction: column; gap: 1px;`);
-    const clearBtnLabel = DOM.span(`font-size: 13px; font-weight: 500; color: #e2e8f0;`);
+    const clearBtnRow = DOM.div(`display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm};`);
+    const clearBtnLeft = DOM.div(`display: flex; flex-direction: column; gap: 2px;`);
+    const clearBtnLabel = DOM.span(`font-size: ${ZF.label}; font-weight: 600; color: ${ZT.text};`);
     clearBtnLabel.textContent = $t('showClearBtn');
     clearBtnLeft.appendChild(clearBtnLabel);
-    const clearBtnDesc = DOM.span(`font-size: 11px; color: #64748b;`);
+    const clearBtnDesc = DOM.span(`font-size: ${ZF.micro}; color: ${ZT.textFaint};`);
     clearBtnDesc.textContent = $t('showClearBtnDesc');
     clearBtnLeft.appendChild(clearBtnDesc);
     clearBtnRow.appendChild(clearBtnLeft);
@@ -5100,25 +5184,25 @@ function showSettingsDropdown(anchorEl) {
     clearBtnRow.appendChild(clearBtnToggle);
     panel.appendChild(clearBtnRow);
 
-    const adultRow = DOM.div(`display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: ${adultContentEnabled ? 'rgba(127,29,29,0.3)' : 'rgba(30,41,59,0.5)'}; border: 1px solid ${adultContentEnabled ? 'rgba(239,68,68,0.4)' : 'rgba(148,163,184,0.15)'}; border-radius: 8px; transition: all 0.2s ease;`);
+    const adultRow = DOM.div(`display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: ${adultContentEnabled ? ZT.errorSoft : ZT.glassSunken}; border: 1px solid ${adultContentEnabled ? ZT.errorBorder : ZT.border}; border-radius: ${ZR.sm};`);
 
     const adultLeft = DOM.div(`display: flex; flex-direction: column; gap: 2px;`);
 
-    const adultLabel = DOM.span(`font-size: 13px; font-weight: 500; color: ${adultContentEnabled ? '#fca5a5' : '#e2e8f0'};`);
+    const adultLabel = DOM.span(`font-size: ${ZF.label}; font-weight: 600; color: ${adultContentEnabled ? ZT.error : ZT.text};`);
     adultLabel.textContent = $t('adultContentSetting');
     adultLeft.appendChild(adultLabel);
 
-    const adultDesc = DOM.span(`font-size: 11px; color: #64748b;`);
+    const adultDesc = DOM.span(`font-size: ${ZF.micro}; color: ${ZT.textFaint};`);
     adultDesc.textContent = $t('adultContentDesc');
     adultLeft.appendChild(adultDesc);
 
     adultRow.appendChild(adultLeft);
 
-    const adultToggle = DOM.div(`display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 4px 10px; border-radius: 5px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); background: ${adultContentEnabled ? 'rgba(239,68,68,0.85)' : 'rgba(59,130,246,0.2)'}; border: 1px solid ${adultContentEnabled ? 'rgba(239,68,68,0.9)' : 'rgba(59,130,246,0.6)'}; flex-shrink: 0;`);
+    const adultToggle = DOM.div(`display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 3px 10px; border-radius: ${ZR.sm}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}; background: ${adultContentEnabled ? ZS.action.danger : ZT.glassSoft}; border: 1px solid ${adultContentEnabled ? ZS.action.danger : ZT.border}; flex-shrink: 0;`);
 
     const adultToggleText = document.createElement('span');
     adultToggleText.textContent = adultContentEnabled ? $t('adultContentEnabled') : $t('adultContentDisabled');
-    adultToggleText.style.cssText = `color: ${adultContentEnabled ? '#ffffff' : '#60a5fa'}; font-size: 11px; font-weight: 500; transition: all 0.3s ease; white-space: nowrap;`;
+    adultToggleText.style.cssText = `color: ${adultContentEnabled ? '#fff' : ZT.textDim}; font-size: ${ZF.micro}; font-weight: 600; transition: color ${ZM.fast} ${ZM.easing}; white-space: nowrap;`;
     adultToggle.appendChild(adultToggleText);
     adultRow.appendChild(adultToggle);
 
@@ -5142,12 +5226,10 @@ function showSettingsDropdown(anchorEl) {
     };
 
     adultToggle.onmouseenter = () => {
-        adultToggle.style.transform = 'scale(1.02)';
-        adultToggle.style.background = adultContentEnabled ? 'rgba(220,38,38,0.95)' : 'rgba(59,130,246,0.35)';
+        adultToggle.style.background = adultContentEnabled ? ZS.action.dangerHover : ZT.glassHover;
     };
     adultToggle.onmouseleave = () => {
-        adultToggle.style.transform = 'scale(1)';
-        adultToggle.style.background = adultContentEnabled ? 'rgba(239,68,68,0.85)' : 'rgba(59,130,246,0.2)';
+        adultToggle.style.background = adultContentEnabled ? ZS.action.danger : ZT.glassSoft;
     };
 
     panel.appendChild(adultRow);
@@ -6064,7 +6146,7 @@ function restoreSelectedTagsOverview() {
             tagSelectorDialog.clearBtn.style.display = 'block';
         }
         if (tagSelectorDialog.tagContent) {
-            tagSelectorDialog.tagContent.style.padding = '10px 10px';
+            tagSelectorDialog.tagContent.style.padding = '12px';
         }
         if (tagSelectorDialog.subCategoryTabs) {
             tagSelectorDialog.subCategoryTabs.style.display = 'flex';
@@ -6115,36 +6197,26 @@ function initializeCategoryList() {
 
     allCategories.forEach((category, index) => {
         const categoryItem = document.createElement('div');
-        categoryItem.style.cssText = `padding: 12px 16px; color: #ccc; cursor: pointer; border-bottom: 1px solid rgb(112, 130, 155); transition: all 0.2s; text-align: center; background: transparent; display: flex; align-items: center; justify-content: center;`;
+        applyCategoryItemStyle(categoryItem);
         categoryItem.textContent = $tc(category);
         categoryItem.dataset.originalName = category;
         categoryItem.onmouseenter = () => {
             if (!categoryItem.classList.contains('active')) {
-                categoryItem.style.backgroundColor = 'rgb(49, 84, 136)';
-                categoryItem.style.color = '#fff';
+                categoryItem.style.background = ZT.glassHover;
+                categoryItem.style.color = ZT.textBright;
             }
         };
         categoryItem.onmouseleave = () => {
             if (!categoryItem.classList.contains('active')) {
-                categoryItem.style.backgroundColor = 'transparent'; 
-                categoryItem.style.boxShadow = 'none';
-                categoryItem.style.color = '#ccc';
+                categoryItem.style.background = 'transparent';
+                categoryItem.style.color = ZT.textLabel;
             }
         };
 
         categoryItem.onclick = () => {
-            scrollContainer.querySelectorAll('.active').forEach(item => {
-                item.classList.remove('active');
-                item.style.backgroundColor = 'transparent';
-                item.style.color = '#ccc';
-                item.style.borderTop = 'none';
-                item.style.borderLeft = 'none';
-                item.style.borderRight = 'none';
-            });
+            scrollContainer.querySelectorAll('.active').forEach(item => setCategoryItemState(item, false));
 
-            categoryItem.classList.add('active');
-            categoryItem.style.backgroundColor = '#1d4ed8';
-            categoryItem.style.color = '#fff';
+            setCategoryItemState(categoryItem, true);
 
             tagSelectorDialog.activeCategory = category;
             tagSelectorDialog.activeSubCategory = null;
@@ -6170,25 +6242,27 @@ function initializeCategoryList() {
 
     categoriesContainer.appendChild(scrollContainer);
 
-    const settingsBtn = DOM.div(`margin-top: auto; height: 36px; display: flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; background: linear-gradient(135deg, #475569 0%, #334155 100%); border: 1px solid rgba(148,163,184,0.3); border-radius: 8px; margin: 8px auto; padding: 0 10px; transition: all 0.3s ease; box-shadow: 0 2px 8px rgba(0,0,0,0.2);`);
+    const settingsBtn = DOM.div(`margin: auto 8px 10px; height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; padding: 0 10px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`);
 
     const settingsBtnIcon = document.createElement('span');
-    settingsBtnIcon.textContent = '⚙️';
-    settingsBtnIcon.style.cssText = `font-size: 16px;`;
+    settingsBtnIcon.style.cssText = `display: flex; align-items: center; justify-content: center; color: ${ZT.textDim};`;
+    settingsBtnIcon.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
     settingsBtn.appendChild(settingsBtnIcon);
 
     const settingsBtnText = document.createElement('span');
     settingsBtnText.textContent = $t('settings');
-    settingsBtnText.style.cssText = `color: #cbd5e1; font-size: 12px; font-weight: 500;`;
+    settingsBtnText.style.cssText = `color: ${ZT.textDim}; font-size: ${ZF.micro}; font-weight: 600;`;
     settingsBtn.appendChild(settingsBtnText);
 
     settingsBtn.onmouseenter = () => {
-        settingsBtn.style.background = 'linear-gradient(135deg, #64748b 0%, #475569 100%)';
-        settingsBtn.style.borderColor = 'rgba(148,163,184,0.5)';
+        settingsBtn.style.background = ZT.glassHover;
+        settingsBtn.style.borderColor = ZT.borderHi;
+        settingsBtnText.style.color = ZT.textBright;
     };
     settingsBtn.onmouseleave = () => {
-        settingsBtn.style.background = 'linear-gradient(135deg, #475569 0%, #334155 100%)';
-        settingsBtn.style.borderColor = 'rgba(148,163,184,0.3)';
+        settingsBtn.style.background = ZT.glassSunken;
+        settingsBtn.style.borderColor = ZT.border;
+        settingsBtnText.style.color = ZT.textDim;
     };
     settingsBtn.onclick = () => {
         const existing = document.getElementById('settings-dropdown-panel');
@@ -6243,17 +6317,10 @@ function restoreViewState() {
     tagSelectorDialog.activeSubSubSubCategory = savedState.activeSubSubSubCategory;
 
     categoryItems.forEach(item => {
-        item.classList.remove('active');
-        item.style.backgroundColor = 'transparent';
-        item.style.color = '#ccc';
-        item.style.borderTop = 'none';
-        item.style.borderLeft = 'none';
-        item.style.borderRight = 'none';
+        setCategoryItemState(item, false);
     });
 
-    targetCategoryItem.classList.add('active');
-    targetCategoryItem.style.backgroundColor = '#1d4ed8';
-    targetCategoryItem.style.color = '#fff';
+    setCategoryItemState(targetCategoryItem, true);
 
     const category = savedState.activeCategory;
     if (category === '随机标签') {
@@ -6923,37 +6990,26 @@ function restoreSubCategories(category, savedState) {
 
 
         const tab = document.createElement('div');
-        tab.style.cssText = `padding: 10px 16px; color: #ccc; cursor: pointer; border-right: 1px solid rgb(112, 130, 155); white-space: normal; word-break: break-word; overflow-wrap: anywhere; transition: background-color 0.2s; min-width: 80px; text-align: center; display: flex; align-items: center; justify-content: center;`;
+        applyCategoryTabStyle(tab, 1);
         tab.textContent = $tc(subCategory);
 
         tab.onmouseenter = () => {
             if (!tab.classList.contains('active')) {
-                tab.style.backgroundColor = 'rgb(49, 84, 136)';
-                tab.style.color = '#fff';
+                tab.style.background = ZT.glassHover;
+                tab.style.color = ZT.textBright;
             }
         };
         tab.onmouseleave = () => {
             if (!tab.classList.contains('active')) {
-                tab.style.backgroundColor = 'transparent';
-                tab.style.boxShadow = 'none';
-                tab.style.color = '#ccc';
+                tab.style.background = 'transparent';
+                tab.style.color = ZT.textLabel;
             }
         };
 
         tab.onclick = () => {
-            subCategoryTabs.querySelectorAll('.active').forEach(item => {
-                item.classList.remove('active');
-                item.style.backgroundColor = 'transparent';
-                item.style.color = '#ccc';
-                item.style.borderTop = 'none';
-                item.style.borderLeft = 'none';
-                item.style.borderBottom = 'none';
-                item.style.borderRight = '1px solid rgb(112, 130, 155)';
-            });
+            subCategoryTabs.querySelectorAll('.active').forEach(item => setCategoryTabState(item, false));
 
-            tab.classList.add('active');
-            tab.style.backgroundColor = '#3b82f6';
-            tab.style.color = '#fff';
+            setCategoryTabState(tab, true);
 
             tagSelectorDialog.activeSubCategory = subCategory;
             tagSelectorDialog.activeSubSubCategory = null;
@@ -7048,38 +7104,27 @@ function showSubCategories(category) {
     
     subCategoryKeys.forEach((subCategory, index) => {
         const tab = document.createElement('div');
-        tab.style.cssText = `padding: 10px 16px; color: #ccc; cursor: pointer; border-right: 1px solid rgb(112, 130, 155); white-space: normal; word-break: break-word; overflow-wrap: anywhere; transition: background-color 0.2s; min-width: 80px; text-align: center;`;
+        applyCategoryTabStyle(tab, 1);
         tab.textContent = $tc(subCategory);
 
         tab.onmouseenter = () => {
             if (!tab.classList.contains('active')) {
-                tab.style.backgroundColor = 'rgb(49, 84, 136)';
-                tab.style.color = '#fff';
+                tab.style.background = ZT.glassHover;
+                tab.style.color = ZT.textBright;
             }
         };
         tab.onmouseleave = () => {
             if (!tab.classList.contains('active')) {
-                tab.style.backgroundColor = 'transparent';
-                tab.style.boxShadow = 'none';
-                tab.style.color = '#ccc';
+                tab.style.background = 'transparent';
+                tab.style.color = ZT.textLabel;
             }
         };
 
         tab.onclick = () => {
 
-            subCategoryTabs.querySelectorAll('.active').forEach(item => {
-                item.classList.remove('active');
-                item.style.backgroundColor = 'transparent';
-                item.style.color = '#ccc';
-                item.style.borderTop = 'none';
-                item.style.borderLeft = 'none';
-                item.style.borderBottom = 'none';
-                item.style.borderRight = '1px solid rgb(112, 130, 155)';
-            });
+            subCategoryTabs.querySelectorAll('.active').forEach(item => setCategoryTabState(item, false));
 
-            tab.classList.add('active');
-            tab.style.backgroundColor = '#3b82f6';
-            tab.style.color = '#fff';
+            setCategoryTabState(tab, true);
 
             tagSelectorDialog.activeSubCategory = subCategory;
             tagSelectorDialog.activeSubSubCategory = null;
@@ -7138,37 +7183,27 @@ function showSubSubCategories(category, subCategory) {
     const subSubCategories = tagsData[category][subCategory];
     Object.keys(subSubCategories).forEach((subSubCategory, index) => {
         const tab = document.createElement('div');
-        tab.style.cssText = `padding: 8px 12px; color: #ccc; cursor: pointer; border-right: 1px solid rgb(112, 130, 155); white-space: normal; word-break: break-word; overflow-wrap: anywhere; transition: background-color 0.2s; min-width: 60px; text-align: center; font-size: 13px; display: flex; align-items: center; justify-content: center;`;
+        applyCategoryTabStyle(tab, 2);
         tab.textContent = $tc(subSubCategory);
 
         tab.onmouseenter = () => {
             if (!tab.classList.contains('active')) {
-                tab.style.backgroundColor = 'rgb(49, 84, 136)';
-                tab.style.color = '#fff';
+                tab.style.background = ZT.glassHover;
+                tab.style.color = ZT.textBright;
             }
         };
         tab.onmouseleave = () => {
             if (!tab.classList.contains('active')) {
-                tab.style.backgroundColor = 'transparent';
-                tab.style.boxShadow = 'none';
-                tab.style.color = '#ccc';
+                tab.style.background = 'transparent';
+                tab.style.color = ZT.textLabel;
             }
         };
 
         tab.onclick = () => {
 
-            subSubCategoryTabs.querySelectorAll('.active').forEach(item => {
-                item.classList.remove('active');
-                item.style.backgroundColor = 'transparent';
-                item.style.color = '#ccc';
-                item.style.borderTop = 'none';
-                item.style.borderLeft = 'none';
-                item.style.borderBottom = 'none';
-            });
+            subSubCategoryTabs.querySelectorAll('.active').forEach(item => setCategoryTabState(item, false));
 
-            tab.classList.add('active');
-            tab.style.backgroundColor = '#3b82f6';
-            tab.style.color = '#fff';
+            setCategoryTabState(tab, true);
 
             tagSelectorDialog.activeSubSubCategory = subSubCategory;
             tagSelectorDialog.activeSubSubSubCategory = null;
@@ -7220,35 +7255,25 @@ function showSubSubSubCategories(category, subCategory, subSubCategory) {
 
     Object.keys(map).forEach((name, index) => {
         const tab = document.createElement('div');
-        tab.style.cssText = `padding: 6px 10px; color: #ccc; cursor: pointer; border-right: 1px solid rgb(112, 130, 155); white-space: normal; word-break: break-word; overflow-wrap: anywhere; transition: background-color 0.2s; min-width: 50px; text-align: center; font-size: 12px; display: flex; align-items: center; justify-content: center;`;
+        applyCategoryTabStyle(tab, 3);
         tab.textContent = $tc(name);
 
         tab.onmouseenter = () => {
             if (!tab.classList.contains('active')) {
-                tab.style.backgroundColor = 'rgb(49, 84, 136)';
-                tab.style.color = '#fff';
+                tab.style.background = ZT.glassHover;
+                tab.style.color = ZT.textBright;
             }
         };
         tab.onmouseleave = () => {
             if (!tab.classList.contains('active')) {
-                tab.style.backgroundColor = 'transparent';
-                tab.style.boxShadow = 'none';
-                tab.style.color = '#ccc';
+                tab.style.background = 'transparent';
+                tab.style.color = ZT.textLabel;
             }
         };
 
         tab.onclick = () => {
-            el.querySelectorAll('.active').forEach(item => {
-                item.classList.remove('active');
-                item.style.backgroundColor = 'transparent';
-                item.style.color = '#ccc';
-                item.style.borderTop = 'none';
-                item.style.borderLeft = 'none';
-                item.style.borderBottom = 'none';
-            });
-            tab.classList.add('active');
-            tab.style.backgroundColor = '#3b82f6';
-            tab.style.color = '#fff';
+            el.querySelectorAll('.active').forEach(item => setCategoryTabState(item, false));
+            setCategoryTabState(tab, true);
 
             tagSelectorDialog.activeSubSubSubCategory = name;
 
@@ -7279,17 +7304,7 @@ function createTagContainer() {
 function createTagElement(display, value, isSelected) {
     const tagElement = document.createElement('span');
 
-    applyStyles(tagElement, {
-        ...commonStyles.tag.base,
-        padding: '6px 12px',
-        borderRadius: '16px',
-        fontSize: '14px',
-        position: 'relative',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        maxWidth: '200px'
-    });
+    tagElement.style.cssText = tagChipBaseStyle();
 
     const translatedDisplay = $tag(display, value);
     const displayText = translatedDisplay.length > 20 ? translatedDisplay.substring(0, 20) + '...' : translatedDisplay;
@@ -7297,10 +7312,7 @@ function createTagElement(display, value, isSelected) {
     tagElement.dataset.value = value;
     tagElement.dataset.originalDisplay = display;
 
-    if (isSelected) {
-        tagElement.style.backgroundColor = '#22c55e';
-        tagElement.style.color = '#fff';
-    }
+    applyTagChipState(tagElement, isSelected ? 'selected' : 'idle');
 
     return tagElement;
 }
@@ -7310,16 +7322,16 @@ function createTooltip(text) {
 
     applyStyles(tooltip, {
         ...commonStyles.tooltip.base,
-        padding: '8px 12px',
-        fontSize: '12px',
+        padding: '7px 11px',
+        fontSize: ZF.micro,
         whiteSpace: 'pre-wrap',
         zIndex: '10000',
         pointerEvents: 'none',
         opacity: '0',
         transform: 'translateY(-100%) translateY(-8px)',
-        maxWidth: '300px',
+        maxWidth: '320px',
         wordWrap: 'break-word',
-        lineHeight: '1.4'
+        lineHeight: ZF.lhBase
     });
     tooltip.textContent = text;
     return tooltip;
@@ -7337,19 +7349,19 @@ function refreshAllTagDisplays() {
     }
     
     if (tagSelectorDialog.quickRandomBtn) {
-        tagSelectorDialog.quickRandomBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('quickRandom')}</span>`;
+        tagSelectorDialog.quickRandomBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('quickRandom')}</span>`;
     }
     
     if (tagSelectorDialog.restoreBtn) {
-        tagSelectorDialog.restoreBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('restoreSelection')}</span>`;
+        tagSelectorDialog.restoreBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('restoreSelection')}</span>`;
     }
     
     if (tagSelectorDialog.clearBtn) {
-        tagSelectorDialog.clearBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('clearSelection')}</span>`;
+        tagSelectorDialog.clearBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('clearSelection')}</span>`;
     }
     
     if (tagSelectorDialog.characterFetchBtn) {
-        tagSelectorDialog.characterFetchBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('characterFetchBtn')}</span>`;
+        tagSelectorDialog.characterFetchBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('characterFetchBtn')}</span>`;
     }
 
     if (tagSelectorDialog.overviewTitleText) {
@@ -7436,13 +7448,13 @@ function createCustomTagTooltip(tagValue, tagName, tagObj) {
     applyStyles(tooltip, {
         ...commonStyles.tooltip.base,
         padding: '12px',
-        fontSize: '12px',
+        fontSize: ZF.micro,
         zIndex: '10000',
         pointerEvents: 'none',
         opacity: '0',
         transform: 'translateY(-100%) translateY(-8px)',
         minWidth: '320px',
-        maxWidth: '420px',
+        maxWidth: '440px',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'flex-start',
@@ -7451,7 +7463,7 @@ function createCustomTagTooltip(tagValue, tagName, tagObj) {
     
     const mainContainer = DOM.div(`width: 100%; display: flex; flex-direction: row; gap: 12px; align-items: flex-start;`);
     
-    const contentDiv = DOM.div(`flex: 1; text-align: left; word-wrap: break-word; line-height: 1.4; color: #e2e8f0; background: transparent; padding: 0px; border-radius: 0px; border: none; font-size: 12px; max-height: 200px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 10; -webkit-box-orient: vertical;`);
+    const contentDiv = DOM.div(`flex: 1; text-align: left; word-wrap: break-word; line-height: ${ZF.lhBase}; color: ${ZT.text}; background: transparent; padding: 0; border: none; font-size: ${ZF.micro}; max-height: 200px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 10; -webkit-box-orient: vertical;`);
 
     contentDiv.textContent = tagValue;
     const previewContainer = DOM.div(`flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 8px;`);
@@ -7465,9 +7477,9 @@ function createCustomTagTooltip(tagValue, tagName, tagObj) {
     const imageUrl = `/zhiai/user_tags/preview/${encodeURIComponent(tagName)}${timestamp}`;
     previewImg.src = imageUrl;
     previewImg.alt = `${$t('previewAlt')}: ${tagName}`;
-    const loadingDiv = DOM.div(`position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #94a3b8; font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; z-index: 2;`);
+    const loadingDiv = DOM.div(`position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: ${ZT.textFaint}; font-size: ${ZF.micro}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; z-index: 2;`);
     loadingDiv.innerHTML = `
-        <div style="width: 16px; height: 16px; border: 2px solid #3b82f6; border-top: 2px solid transparent; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+        <div style="width: 16px; height: 16px; border: 2px solid ${ZT.primary}; border-top: 2px solid transparent; border-radius: 50%; animation: spin 1s linear infinite;"></div>
         ${$t('loading')}
     `;
     
@@ -7491,7 +7503,7 @@ function createCustomTagTooltip(tagValue, tagName, tagObj) {
     
     previewImg.onerror = () => {
         loadingDiv.innerHTML = `
-            <div style="font-size: 24px;">📷</div>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m5 17 4.5-4.5 3.5 3.5 2.5-2.5L19 17"/></svg>
             <div>${$t('noPreviewImage')}</div>
         `;
         
@@ -7500,12 +7512,12 @@ function createCustomTagTooltip(tagValue, tagName, tagObj) {
     
     previewDiv.addEventListener('mouseenter', () => {
         previewDiv.style.transform = 'scale(1.02)';
-        previewDiv.style.boxShadow = '0 8px 25px rgba(59,130,246,0.4)';
+        previewDiv.style.boxShadow = ZS.shadow.panel;
     });
     
     previewDiv.addEventListener('mouseleave', () => {
         previewDiv.style.transform = 'scale(1)';
-        previewDiv.style.boxShadow = '0 6px 20px rgba(59,130,246,0.3)';
+        previewDiv.style.boxShadow = 'none';
     });
     
     previewDiv.appendChild(loadingDiv);
@@ -7590,7 +7602,7 @@ function showTags(category, subCategory) {
 
     if (isCustomCategory && (!actualTags || actualTags.length === 0)) {
         const emptyMessage = document.createElement('div');
-        emptyMessage.style.cssText = `text-align: center; color: #94a3b8; font-size: 16px; margin-top: 50px; padding: 20px;`;
+        emptyMessage.style.cssText = `text-align: center; color: ${ZT.textFaint}; font-size: ${ZF.body}; margin-top: 50px; padding: 20px;`;
         emptyMessage.textContent = $t('noCustomTags');
         tagContent.appendChild(emptyMessage);
         return;
@@ -7628,33 +7640,43 @@ function showTags(category, subCategory) {
         const hasMultipleGroups = allCategories.length > 0 || uncategorized.length > 0 || customTagCategories.length > 0;
 
         {
-            const navBar = DOM.div(`display: flex; gap: 6px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid rgba(59,130,246,0.15);`);
+            const navBar = DOM.div(`display: flex; gap: 6px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; padding-bottom: 6px; border-bottom: 1px solid ${ZT.border};`);
 
             let activeCat = '__all__';
             const catTabs = [];
 
             const createDivider = () => {
-                return DOM.div(`width: 1px; height: 16px; background: rgba(59,130,246,0.25); flex-shrink: 0;`);
+                return DOM.div(`width: 1px; height: 16px; background: ${ZT.border}; flex-shrink: 0;`);
+            };
+
+            const paintCatTab = (tab, isActive) => {
+                tab.classList.toggle('active', isActive);
+                tab.style.background = isActive ? ZT.glassSoft : 'transparent';
+                tab.style.color = isActive ? ZT.textBright : ZT.textDim;
+                tab.style.borderBottom = `2px solid ${isActive ? ZT.primary : 'transparent'}`;
             };
 
             const createCatTab = (value, label, isActive, isSystem) => {
-                const inactiveColor = '#ffffff';
-                const inactiveHoverColor = '#93c5fd';
-                const baseStyle = `padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 400; transition: all 0.2s ease; white-space: nowrap; background: ${isActive ? 'rgba(59,130,246,0.15)' : 'transparent'}; color: ${isActive ? '#93c5fd' : inactiveColor}; border-bottom: 2px solid ${isActive ? '#3b82f6' : 'transparent'};`;
+                const baseStyle = `display: flex; align-items: center; height: 24px; padding: 0 12px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; white-space: nowrap; background: transparent; border: none; border-bottom: 2px solid transparent; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
                 const tab = DOM.div(baseStyle);
                 tab.textContent = label;
                 tab.dataset.isSystem = isSystem;
-                tab.onmouseenter = () => { if (!isActive) { tab.style.color = inactiveHoverColor; } };
-                tab.onmouseleave = () => { if (!isActive) { tab.style.color = inactiveColor; } };
+                paintCatTab(tab, isActive);
+                tab.onmouseenter = () => {
+                    if (!tab.classList.contains('active')) {
+                        tab.style.color = ZT.textBright;
+                        tab.style.background = ZT.glassHover;
+                    }
+                };
+                tab.onmouseleave = () => {
+                    if (!tab.classList.contains('active')) {
+                        tab.style.color = ZT.textDim;
+                        tab.style.background = 'transparent';
+                    }
+                };
                 tab.onclick = () => {
                     activeCat = value;
-                    catTabs.forEach(t => {
-                        const tv = t.dataset.value;
-                        const ta = tv === activeCat;
-                        t.style.background = ta ? 'rgba(59,130,246,0.15)' : 'transparent';
-                        t.style.color = ta ? '#93c5fd' : '#ffffff';
-                        t.style.borderBottom = ta ? '2px solid #3b82f6' : '2px solid transparent';
-                    });
+                    catTabs.forEach(t => paintCatTab(t, t.dataset.value === activeCat));
                     renderTagsByCat();
                 };
                 tab.dataset.value = value;
@@ -7716,7 +7738,7 @@ function showTags(category, subCategory) {
 
         allCategories.forEach(cat => {
             const groupHeader = document.createElement('div');
-            groupHeader.style.cssText = `width: 100%; padding: 8px 12px; margin: 10px 0 4px 0; background: linear-gradient(135deg, rgba(139,92,246,0.2) 0%, rgba(124,58,237,0.15) 100%); border-left: 3px solid #8b5cf6; border-radius: 0 4px 4px 0; color: #a78bfa; font-size: 13px; font-weight: 700; letter-spacing: 0.5px;`;
+            groupHeader.style.cssText = `width: 100%; padding: 5px 10px; margin: 10px 0 4px 0; background: ${ZT.glassSoft}; border-left: 3px solid ${ZT.primary}; border-radius: 0 ${ZR.sm} ${ZR.sm} 0; color: ${ZT.primaryLight}; font-size: ${ZF.micro}; font-weight: 600; letter-spacing: 0.04em;`;
             groupHeader.textContent = cat;
             tagContent.appendChild(groupHeader);
 
@@ -7738,7 +7760,7 @@ function showTags(category, subCategory) {
         if (uncategorized.length > 0) {
             if (allCategories.length > 0) {
                 const uncategorizedHeader = document.createElement('div');
-                uncategorizedHeader.style.cssText = `width: 100%; padding: 8px 12px; margin: 10px 0 4px 0; background: linear-gradient(135deg, rgba(100,116,139,0.2) 0%, rgba(71,85,105,0.15) 100%); border-left: 3px solid #64748b; border-radius: 0 4px 4px 0; color: #94a3b8; font-size: 13px; font-weight: 700; letter-spacing: 0.5px;`;
+                uncategorizedHeader.style.cssText = `width: 100%; padding: 5px 10px; margin: 10px 0 4px 0; background: ${ZT.glassSunken}; border-left: 3px solid ${ZT.textGhost}; border-radius: 0 ${ZR.sm} ${ZR.sm} 0; color: ${ZT.textFaint}; font-size: ${ZF.micro}; font-weight: 600; letter-spacing: 0.04em;`;
                 uncategorizedHeader.textContent = $t('uncategorized');
                 tagContent.appendChild(uncategorizedHeader);
             }
@@ -7804,8 +7826,7 @@ function setupTagContentEventDelegation(tagContent, isCustomCategory) {
         const isSelected = isTagSelected(value);
 
         if (!isSelected) {
-            tagElement.style.backgroundColor = 'rgb(49, 84, 136)';
-            tagElement.style.color = '#fff';
+            applyTagChipState(tagElement, 'hover');
         }
 
         if (currentTooltip && currentTooltip.parentNode) {
@@ -7839,12 +7860,9 @@ function setupTagContentEventDelegation(tagContent, isCustomCategory) {
         const isSelected = isTagSelected(value);
 
         if (!isSelected) {
-            tagElement.style.backgroundColor = '#444';
-            tagElement.style.color = '#ccc';
-            tagElement.style.boxShadow = 'none';
+            applyTagChipState(tagElement, 'idle');
         } else {
-            tagElement.style.backgroundColor = '#22c55e';
-            tagElement.style.color = '#fff';
+            applyTagChipState(tagElement, 'selected');
         }
 
         if (currentTooltip) {
@@ -7931,49 +7949,25 @@ async function showCustomTagManagement() {
     
     if (!tagSelectorDialog.managementButtonsContainer) {
         const managementButtonsContainer = document.createElement('div');
-        managementButtonsContainer.style.cssText = `display: flex; align-items: center; gap: 12px; position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 10;`;
+        managementButtonsContainer.style.cssText = `display: flex; align-items: center; gap: 12px; position: absolute; right: 16px; bottom: 12px; z-index: 10;`;
         
         const addBtn = document.createElement('button');
-        addBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('addTag')}</span>`;
-        addBtn.style.cssText = `background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); border: 1px solid rgba(34,197,94,0.8); color: #ffffff; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; height: 35px; width: auto; min-width: 70px; white-space: nowrap; font-size: 14px;`;
-        addBtn.addEventListener('mouseenter', () => {
-            addBtn.style.background = 'linear-gradient(135deg, #4ade80 0%, #22c55e 100%)';
-            addBtn.style.color = '#ffffff';
-            addBtn.style.borderColor = 'rgba(74,222,128,0.8)';
-            addBtn.style.transform = 'none';
-        });
-        addBtn.addEventListener('mouseleave', () => {
-            addBtn.style.background = 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)';
-            addBtn.style.color = '#ffffff';
-            addBtn.style.borderColor = 'rgba(34,197,94,0.8)';
-            addBtn.style.transform = 'none';
-        });
+        addBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('addTag')}</span>`;
+        applyFooterButtonStyle(addBtn, ZS.action.success, ZS.action.successHover);
         addBtn.onclick = () => {
             createTagManagementForm();
         };
         managementButtonsContainer.appendChild(addBtn);
         
         const deleteAllBtn = document.createElement('button');
-        deleteAllBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('deleteAll')}</span>`;
-        deleteAllBtn.style.cssText = `background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); border: 1px solid rgba(239,68,68,0.8); color: #ffffff; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; height: 35px; width: auto; min-width: 70px; white-space: nowrap; font-size: 14px;`;
-        deleteAllBtn.addEventListener('mouseenter', () => {
-            deleteAllBtn.style.background = 'linear-gradient(135deg, #f87171 0%, #ef4444 100%)';
-            deleteAllBtn.style.color = '#ffffff';
-            deleteAllBtn.style.borderColor = 'rgba(248,113,113,0.8)';
-            deleteAllBtn.style.transform = 'none';
-        });
-        deleteAllBtn.addEventListener('mouseleave', () => {
-            deleteAllBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
-            deleteAllBtn.style.color = '#ffffff';
-            deleteAllBtn.style.borderColor = 'rgba(239,68,68,0.8)';
-            deleteAllBtn.style.transform = 'none';
-        });
+        deleteAllBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('deleteAll')}</span>`;
+        applyFooterButtonStyle(deleteAllBtn, ZS.action.danger, ZS.action.dangerHover);
 
         tagSelectorDialog.updateDeleteAllBtnState = (filterValue) => {
             if (filterValue === '__all__') {
-                deleteAllBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('deleteAll')}</span>`;
+                deleteAllBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('deleteAll')}</span>`;
             } else {
-                deleteAllBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('deleteCategoryTags')}</span>`;
+                deleteAllBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('deleteCategoryTags')}</span>`;
             }
         };
         
@@ -7993,44 +7987,46 @@ async function showCustomTagManagement() {
             }
             
             const warningDialog = document.createElement('div');
-            warningDialog.style.cssText = `position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 10000;`;
+            warningDialog.style.cssText = `position: fixed; inset: 0; background: ${ZT.overlay}; display: flex; justify-content: center; align-items: center; z-index: 10000; backdrop-filter: ${ZS.blur.control};`;
             
             const warningCard = document.createElement('div');
-            warningCard.style.cssText = `background: linear-gradient(135deg, #1f2937 0%, #111827 100%); border: 2px solid #ef4444; border-radius: 8px; padding: 20px; max-width: 500px; color: #ffffff; text-align: center;`;
+            warningCard.style.cssText = `background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.errorBorder}; border-radius: ${ZR.lg}; padding: 20px; max-width: 500px; color: ${ZT.text}; text-align: center; box-shadow: ${ZS.shadow.panel};`;
             
             const warningTitle = document.createElement('div');
-            warningTitle.style.cssText = `color: #ef4444; font-size: 20px; font-weight: bold; margin-bottom: 15px;`;
+            warningTitle.style.cssText = `color: ${ZT.error}; font-size: ${ZF.display}; font-weight: 600; margin-bottom: 12px;`;
             warningTitle.textContent = $t('highRiskWarning');
             
             const warningMessage = document.createElement('div');
-            warningMessage.style.cssText = `color: #f9fafb; font-size: 16px; margin-bottom: 20px; line-height: 1.5;`;
+            warningMessage.style.cssText = `color: ${ZT.text}; font-size: ${ZF.body}; margin-bottom: 18px; line-height: ${ZF.lhBase};`;
             const warningText = currentFilter === '__all__'
                 ? $t('deleteAllWarningCount').replace('{count}', filteredTags.length)
                 : $t('deleteCategoryWarningCount').replace('{category}', currentFilter === '__uncategorized__' ? $t('uncategorized') : currentFilter).replace('{count}', filteredTags.length);
             warningMessage.innerHTML = `
                 <p>${warningText}</p>
-                <p style="color: #fbbf24; font-weight: bold;">${$t('thisActionCannotBeUndone')}</p>
-                <p style="color: #e5e7eb; font-size: 14px; margin-top: 10px;">${$t('pleaseEnterConfirmDelete').replace('{text}', `<strong style="color: #ef4444;">${$t('confirmDeleteText')}</strong>`)}</p>
+                <p style="color: ${ZT.warn}; font-weight: 600;">${$t('thisActionCannotBeUndone')}</p>
+                <p style="color: ${ZT.textDim}; font-size: ${ZF.label}; margin-top: 10px;">${$t('pleaseEnterConfirmDelete').replace('{text}', `<strong style="color: ${ZT.error};">${$t('confirmDeleteText')}</strong>`)}</p>
             `;
             
             const confirmInput = document.createElement('input');
             confirmInput.type = 'text';
             confirmInput.placeholder = $t('enterConfirmDelete');
-            confirmInput.style.cssText = `width: 80%; padding: 10px; border: 2px solid #ef4444; border-radius: 4px; background: #374151; color: #ffffff; font-size: 14px; margin-bottom: 20px; text-align: center;`;
+            confirmInput.style.cssText = `width: 80%; padding: 0 10px; height: 30px; border: 1px solid ${ZT.errorBorder}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.textBright}; font-family: ${ZS.font}; font-size: ${ZF.label}; margin-bottom: 18px; text-align: center; outline: none; box-sizing: border-box;`;
             
             const buttonContainer = document.createElement('div');
             buttonContainer.style.cssText = `display: flex; gap: 15px; justify-content: center;`;
             
             const cancelButton = document.createElement('button');
             cancelButton.textContent = $t('cancel');
-            cancelButton.style.cssText = `background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%); border: 1px solid rgba(107,114,128,0.8); color: #ffffff; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease;`;
+            applyFooterButtonStyle(cancelButton, ZS.action.neutral, ZS.action.neutralHover);
             cancelButton.onclick = () => {
                 document.body.removeChild(warningDialog);
             };
             
             const confirmButton = document.createElement('button');
             confirmButton.textContent = $t('confirmDelete');
-            confirmButton.style.cssText = `background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); border: 1px solid rgba(239,68,68,0.8); color: #ffffff; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; opacity: 0.5; cursor: not-allowed;`;
+            applyFooterButtonStyle(confirmButton, ZS.action.danger, ZS.action.dangerHover);
+            confirmButton.style.opacity = '0.5';
+            confirmButton.style.cursor = 'not-allowed';
             
             const updateConfirmButtonState = () => {
                 if (confirmInput.value === $t('confirmDeleteText')) {
@@ -8116,23 +8112,6 @@ async function showCustomTagManagement() {
             };
             
             confirmButton.onclick = confirmDelete;
-            cancelButton.addEventListener('mouseenter', () => {
-                cancelButton.style.background = 'linear-gradient(135deg, #9ca3af 0%, #6b7280 100%)';
-            });
-            cancelButton.addEventListener('mouseleave', () => {
-                cancelButton.style.background = 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)';
-            });
-            
-            confirmButton.addEventListener('mouseenter', () => {
-                if (confirmInput.value === $t('confirmDeleteText')) {
-                    confirmButton.style.background = 'linear-gradient(135deg, #f87171 0%, #ef4444 100%)';
-                }
-            });
-            confirmButton.addEventListener('mouseleave', () => {
-                if (confirmInput.value === $t('confirmDeleteText')) {
-                    confirmButton.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
-                }
-            });
             
             buttonContainer.appendChild(cancelButton);
             buttonContainer.appendChild(confirmButton);
@@ -8147,20 +8126,8 @@ async function showCustomTagManagement() {
         
         managementButtonsContainer.appendChild(deleteAllBtn);
         const backupBtn = document.createElement('button');
-        backupBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('backupUserTags')}</span>`;
-        backupBtn.style.cssText = `background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); border: 1px solid rgba(59,130,246,0.8); color: #ffffff; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; height: 35px; width: auto; min-width: 100px; white-space: nowrap; font-size: 14px;`;
-        backupBtn.addEventListener('mouseenter', () => {
-            backupBtn.style.background = 'linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%)';
-            backupBtn.style.color = '#ffffff';
-            backupBtn.style.borderColor = 'rgba(96,165,250,0.8)';
-            backupBtn.style.transform = 'none';
-        });
-        backupBtn.addEventListener('mouseleave', () => {
-            backupBtn.style.background = 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)';
-            backupBtn.style.color = '#ffffff';
-            backupBtn.style.borderColor = 'rgba(59,130,246,0.8)';
-            backupBtn.style.transform = 'none';
-        });
+        backupBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('backupUserTags')}</span>`;
+        applyFooterButtonStyle(backupBtn, ZS.action.neutral, ZS.action.neutralHover);
         backupBtn.onclick = async () => {
             try {
                 const response = await fetch('/zhiai/user_tags/backup', {
@@ -8191,20 +8158,8 @@ async function showCustomTagManagement() {
         };
         managementButtonsContainer.appendChild(backupBtn);
         const restoreTagsBtn = document.createElement('button');
-        restoreTagsBtn.innerHTML = `<span style="font-size: 14px; font-weight: 600; display: block;">${$t('restoreUserTags')}</span>`;
-        restoreTagsBtn.style.cssText = `background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border: 1px solid rgba(245,158,11,0.8); color: #ffffff; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; height: 35px; width: auto; min-width: 100px; white-space: nowrap; font-size: 14px;`;
-        restoreTagsBtn.addEventListener('mouseenter', () => {
-            restoreTagsBtn.style.background = 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)';
-            restoreTagsBtn.style.color = '#ffffff';
-            restoreTagsBtn.style.borderColor = 'rgba(251,191,36,0.8)';
-            restoreTagsBtn.style.transform = 'none';
-        });
-        restoreTagsBtn.addEventListener('mouseleave', () => {
-            restoreTagsBtn.style.background = 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)';
-            restoreTagsBtn.style.color = '#ffffff';
-            restoreTagsBtn.style.borderColor = 'rgba(245,158,11,0.8)';
-            restoreTagsBtn.style.transform = 'none';
-        });
+        restoreTagsBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('restoreUserTags')}</span>`;
+        applyFooterButtonStyle(restoreTagsBtn, ZS.action.success, ZS.action.successHover);
         restoreTagsBtn.onclick = () => {
             const input = document.createElement('input');
             input.type = 'file';
@@ -8247,7 +8202,7 @@ async function showCustomTagManagement() {
         tagSelectorDialog.managementButtonsContainer.style.display = 'flex';
     }
     
-    const filterBar = DOM.div(`display: flex; gap: 6px; margin-bottom: 12px; align-items: center; flex-wrap: wrap;`);
+    const filterBar = DOM.div(`display: flex; gap: 6px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid ${ZT.border};`);
     tagContent.appendChild(filterBar);
 
     let currentFilterValue = '__all__';
@@ -8258,23 +8213,31 @@ async function showCustomTagManagement() {
         categoryTabs = [];
 
         const createDivider = () => {
-            return DOM.div(`width: 1px; height: 16px; background: rgba(59,130,246,0.25); flex-shrink: 0;`);
+            return DOM.div(`width: 1px; height: 16px; background: ${ZT.border}; flex-shrink: 0;`);
+        };
+
+        const paintFilterTab = (tab, isActive) => {
+            tab.classList.toggle('active', isActive);
+            tab.style.background = isActive ? ZT.glassSoft : 'transparent';
+            tab.style.color = isActive ? ZT.textBright : ZT.textDim;
+            tab.style.borderBottom = `2px solid ${isActive ? ZT.primary : 'transparent'}`;
         };
 
         const createTab = (value, label, isActive, isSystem) => {
-            const inactiveColor = '#ffffff';
-            const inactiveHoverColor = '#93c5fd';
-            const baseStyle = `padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 400; transition: all 0.2s ease; white-space: nowrap; background: ${isActive ? 'rgba(59,130,246,0.15)' : 'transparent'}; color: ${isActive ? '#93c5fd' : inactiveColor}; border-bottom: 2px solid ${isActive ? '#3b82f6' : 'transparent'};`;
+            const baseStyle = `display: flex; align-items: center; height: 24px; padding: 0 12px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; white-space: nowrap; background: transparent; border: none; border-bottom: 2px solid transparent; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
             const tab = DOM.div(baseStyle);
             tab.textContent = label;
+            paintFilterTab(tab, isActive);
             tab.onmouseenter = () => {
-                if (!isActive) {
-                    tab.style.color = inactiveHoverColor;
+                if (!tab.classList.contains('active')) {
+                    tab.style.color = ZT.textBright;
+                    tab.style.background = ZT.glassHover;
                 }
             };
             tab.onmouseleave = () => {
-                if (!isActive) {
-                    tab.style.color = inactiveColor;
+                if (!tab.classList.contains('active')) {
+                    tab.style.color = ZT.textDim;
+                    tab.style.background = 'transparent';
                 }
             };
             tab.onclick = () => {
@@ -8289,12 +8252,16 @@ async function showCustomTagManagement() {
             return tab;
         };
 
-        const manageCatBtn = DOM.btn(`background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); border: 1px solid rgba(139,92,246,0.7); color: #ffffff; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s ease; white-space: nowrap; flex-shrink: 0;`, $t('manageCategories'));
+        const manageCatBtn = DOM.btn(`background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; color: ${ZT.textDim}; padding: 0 10px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; height: 24px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; white-space: nowrap; flex-shrink: 0;`, $t('manageCategories'));
         manageCatBtn.addEventListener('mouseenter', () => {
-            manageCatBtn.style.background = 'linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%)';
+            manageCatBtn.style.background = ZT.glassHover;
+            manageCatBtn.style.borderColor = ZT.borderHi;
+            manageCatBtn.style.color = ZT.textBright;
         });
         manageCatBtn.addEventListener('mouseleave', () => {
-            manageCatBtn.style.background = 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)';
+            manageCatBtn.style.background = ZT.glassSunken;
+            manageCatBtn.style.borderColor = ZT.border;
+            manageCatBtn.style.color = ZT.textDim;
         });
         manageCatBtn.onclick = (e) => {
             e.stopPropagation();
@@ -8353,7 +8320,7 @@ async function showCustomTagManagement() {
         
         if (filteredTags.length === 0) {
             const emptyMessage = document.createElement('div');
-            emptyMessage.style.cssText = `grid-column: 1 / -1; text-align: center; color: #94a3b8; font-size: 16px; padding: 40px;`;
+            emptyMessage.style.cssText = `grid-column: 1 / -1; text-align: center; color: ${ZT.textFaint}; font-size: ${ZF.body}; padding: 40px;`;
             emptyMessage.textContent = $t('noCustomTagsClick');
             tagList.appendChild(emptyMessage);
             return;
@@ -8361,10 +8328,10 @@ async function showCustomTagManagement() {
         
         filteredTags.forEach(tag => {
             const tagItem = document.createElement('div');
-            tagItem.style.cssText = `background: linear-gradient(135deg, #2d3748 0%, #1e293b 100%); border: 2px solid #475569; border-radius: 6px; padding: 10px; display: flex; gap: 10px; position: relative; min-height: 100px; cursor: pointer; transition: all 0.3s ease;`;
+            tagItem.style.cssText = `background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.lg}; padding: 10px; display: flex; gap: 10px; position: relative; min-height: 100px; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
             
             const tagImage = document.createElement('div');
-            tagImage.style.cssText = `flex-shrink: 0; width: 80px; height: 80px; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: linear-gradient(45deg, #1e293b, #334155); position: relative;`;
+            tagImage.style.cssText = `flex-shrink: 0; width: 80px; height: 80px; border-radius: ${ZR.sm}; overflow: hidden; display: flex; align-items: center; justify-content: center; background: ${ZT.glassSoft}; position: relative;`;
             
             const img = document.createElement('img');
             const timestamp = tag.imageTimestamp ? `?t=${tag.imageTimestamp}` : '';
@@ -8377,7 +8344,7 @@ async function showCustomTagManagement() {
                 tagImage.innerHTML = '';
                 const noImageText = document.createElement('div');
                 noImageText.textContent = $t('noImage');
-                noImageText.style.cssText = `color: #94a3b8; font-size: 11px; text-align: center; padding: 5px;`;
+                noImageText.style.cssText = `color: ${ZT.textFaint}; font-size: ${ZF.micro}; text-align: center; padding: 5px;`;
                 tagImage.appendChild(noImageText);
             };
             
@@ -8388,7 +8355,7 @@ async function showCustomTagManagement() {
             textContent.style.cssText = `flex: 1; display: flex; flex-direction: column; gap: 6px;`;
             
             const tagName = document.createElement('div');
-            tagName.style.cssText = `font-weight: 600; color: #38bdf8; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - 30px); min-width: 0;`;
+            tagName.style.cssText = `font-weight: 600; color: ${ZT.primaryLight}; font-size: ${ZF.label}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - 30px); min-width: 0;`;
             
             const displayText = tag.display.length > 13 ? tag.display.substring(0, 13) + '...' : tag.display;
             tagName.textContent = displayText;
@@ -8396,13 +8363,13 @@ async function showCustomTagManagement() {
             
             if (tag.category) {
                 const categoryBadge = document.createElement('span');
-                categoryBadge.style.cssText = `display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); color: #ffffff; margin-left: 6px; vertical-align: middle; letter-spacing: 0.3px;`;
+                categoryBadge.style.cssText = `display: inline-block; padding: 1px 8px; border-radius: ${ZR.pill}; font-size: ${ZF.micro}; font-weight: 600; background: ${ZT.accent}; color: #fff; margin-left: 6px; vertical-align: middle;`;
                 categoryBadge.textContent = tag.category;
                 tagName.appendChild(categoryBadge);
             }
             
             const tagContentPreview = document.createElement('div');
-            tagContentPreview.style.cssText = `color: #e2e8f0; font-size: 12px; max-height: 65px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; flex: 1; overflow-wrap: break-word; word-break: break-all;`;
+            tagContentPreview.style.cssText = `color: ${ZT.textDim}; font-size: ${ZF.micro}; line-height: ${ZF.lhBase}; max-height: 65px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; flex: 1; overflow-wrap: break-word; word-break: break-all;`;
             tagContentPreview.textContent = tag.value;
             textContent.appendChild(tagContentPreview);
             tagItem.appendChild(textContent);
@@ -8411,22 +8378,22 @@ async function showCustomTagManagement() {
             actionButtons.style.cssText = `position: absolute; top: 6px; right: 6px; display: none; gap: 4px;`;
             
             const editBtn = document.createElement('button');
-            editBtn.innerHTML = '✏️';
-            editBtn.style.cssText = `background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); border: 1px solid rgba(59,130,246,0.8); color: white; padding: 2px 4px; border-radius: 3px; cursor: pointer; font-size: 10px; transition: all 0.2s ease; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;`;
+            editBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+            editBtn.style.cssText = `background: transparent; border: none; color: ${ZT.textDim}; padding: 0; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; width: ${ZS.controlHeight}; height: ${ZS.controlHeight}; display: flex; align-items: center; justify-content: center;`;
             
             const editTooltip = document.createElement('div');
             editTooltip.textContent = $t('edit');
-            editTooltip.style.cssText = `position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; opacity: 0; visibility: hidden; transition: all 0.2s ease; z-index: 1000; pointer-events: none; margin-bottom: 5px;`;
+            editTooltip.style.cssText = `position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: ${ZT.glassDeep}; color: ${ZT.textBright}; border: 1px solid ${ZT.borderHi}; padding: 4px 8px; border-radius: ${ZR.sm}; font-size: ${ZF.micro}; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity ${ZM.fast} ${ZM.easing}; z-index: 1000; pointer-events: none; margin-bottom: 5px;`;
             
             editBtn.addEventListener('mouseenter', () => {
-                editBtn.style.background = 'linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%)';
-                editBtn.style.transform = 'scale(1.02)';
+                editBtn.style.background = ZT.glassHover;
+                editBtn.style.color = ZT.textBright;
                 editTooltip.style.opacity = '1';
                 editTooltip.style.visibility = 'visible';
             });
             editBtn.addEventListener('mouseleave', () => {
-                editBtn.style.background = 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)';
-                editBtn.style.transform = 'scale(1)';
+                editBtn.style.background = 'transparent';
+                editBtn.style.color = ZT.textDim;
                 editTooltip.style.opacity = '0';
                 editTooltip.style.visibility = 'hidden';
             });
@@ -8438,22 +8405,22 @@ async function showCustomTagManagement() {
             };
             
             const deleteBtn = document.createElement('button');
-            deleteBtn.innerHTML = '🗑️';
-            deleteBtn.style.cssText = `background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); border: 1px solid rgba(239,68,68,0.8); color: white; padding: 2px 4px; border-radius: 3px; cursor: pointer; font-size: 10px; transition: all 0.2s ease; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;`;
+            deleteBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
+            deleteBtn.style.cssText = `background: transparent; border: none; color: ${ZT.textDim}; padding: 0; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; width: ${ZS.controlHeight}; height: ${ZS.controlHeight}; display: flex; align-items: center; justify-content: center;`;
             
             const deleteTooltip = document.createElement('div');
             deleteTooltip.textContent = $t('delete');
-            deleteTooltip.style.cssText = `position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; opacity: 0; visibility: hidden; transition: all 0.2s ease; z-index: 1000; pointer-events: none; margin-bottom: 5px;`;
+            deleteTooltip.style.cssText = `position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: ${ZT.glassDeep}; color: ${ZT.textBright}; border: 1px solid ${ZT.borderHi}; padding: 4px 8px; border-radius: ${ZR.sm}; font-size: ${ZF.micro}; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity ${ZM.fast} ${ZM.easing}; z-index: 1000; pointer-events: none; margin-bottom: 5px;`;
             
             deleteBtn.addEventListener('mouseenter', () => {
-                deleteBtn.style.background = 'linear-gradient(135deg, #f87171 0%, #ef4444 100%)';
-                deleteBtn.style.transform = 'scale(1.02)';
+                deleteBtn.style.background = ZT.errorSoft;
+                deleteBtn.style.color = ZT.error;
                 deleteTooltip.style.opacity = '1';
                 deleteTooltip.style.visibility = 'visible';
             });
             deleteBtn.addEventListener('mouseleave', () => {
-                deleteBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
-                deleteBtn.style.transform = 'scale(1)';
+                deleteBtn.style.background = 'transparent';
+                deleteBtn.style.color = ZT.textDim;
                 deleteTooltip.style.opacity = '0';
                 deleteTooltip.style.visibility = 'hidden';
             });
@@ -8511,7 +8478,7 @@ async function showCustomTagManagement() {
                 const isCurrentlySelected = tagItem.classList.contains('selected-tag-item');
                 tagList.querySelectorAll('.selected-tag-item').forEach(item => {
                     item.classList.remove('selected-tag-item');
-                    item.style.borderColor = '#475569';
+                    item.style.borderColor = ZT.border;
                     const buttons = item.querySelector('[style*="position: absolute"]');
                     if (buttons && buttons.style.display !== 'none') {
                         buttons.style.display = 'none';
@@ -8520,25 +8487,25 @@ async function showCustomTagManagement() {
                 
                 if (!isCurrentlySelected) {
                     tagItem.classList.add('selected-tag-item');
-                    tagItem.style.borderColor = '#38bdf8';
+                    tagItem.style.borderColor = ZT.primary;
                     actionButtons.style.display = 'flex';
                     tagSelectorDialog.selectedTagForManagement = tag;
                 } else {
                     tagSelectorDialog.selectedTagForManagement = null;
-                    tagItem.style.borderColor = '#475569';
+                    tagItem.style.borderColor = ZT.border;
                     actionButtons.style.display = 'none';
                 }
             };
             
             tagItem.addEventListener('mouseenter', () => {
                 if (!tagItem.classList.contains('selected-tag-item')) {
-                    tagItem.style.borderColor = '#94a3b8';
+                    tagItem.style.borderColor = ZT.borderHi;
                 }
             });
             
             tagItem.addEventListener('mouseleave', () => {
                 if (!tagItem.classList.contains('selected-tag-item')) {
-                    tagItem.style.borderColor = '#475569';
+                    tagItem.style.borderColor = ZT.border;
                 }
             });
             
@@ -8551,18 +8518,18 @@ async function showCustomTagManagement() {
 
 function showCategoryDialog(existingCategory, onSave) {
     const overlay = document.createElement('div');
-    overlay.style.cssText = `position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); display: flex; justify-content: center; align-items: center; z-index: 10000; backdrop-filter: blur(2px);`;
+    overlay.style.cssText = `position: fixed; inset: 0; background: ${ZT.overlay}; display: flex; justify-content: center; align-items: center; z-index: 10000; backdrop-filter: ${ZS.blur.control};`;
     
     const dialog = document.createElement('div');
-    dialog.style.cssText = `background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 1px solid rgba(59,130,246,0.4); border-radius: 10px; padding: 20px; min-width: 300px; max-width: 380px; color: #e2e8f0; box-shadow: 0 12px 40px rgba(0,0,0,0.4);`;
+    dialog.style.cssText = `background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 18px; min-width: 300px; max-width: 380px; color: ${ZT.text}; box-shadow: ${ZS.shadow.panel};`;
     
     const title = document.createElement('div');
-    title.style.cssText = `font-size: 15px; font-weight: 700; color: #38bdf8; margin-bottom: 16px; text-shadow: 0 1px 2px rgba(56,189,248,0.3);`;
+    title.style.cssText = `font-size: ${ZF.title}; font-weight: 600; color: ${ZT.textBright}; margin-bottom: 14px;`;
     title.textContent = existingCategory ? $t('editCategory') : $t('addCategory');
     dialog.appendChild(title);
     
     const inputLabel = document.createElement('label');
-    inputLabel.style.cssText = `display: block; color: #94a3b8; font-weight: 600; margin-bottom: 6px; font-size: 12px;`;
+    inputLabel.style.cssText = `display: block; color: ${ZT.textLabel}; font-weight: 600; margin-bottom: 6px; font-size: ${ZF.label};`;
     inputLabel.textContent = $t('categoryName');
     dialog.appendChild(inputLabel);
     
@@ -8571,14 +8538,19 @@ function showCategoryDialog(existingCategory, onSave) {
     input.placeholder = $t('categoryNamePlaceholder');
     input.value = existingCategory || '';
     input.maxLength = 20;
-    input.style.cssText = `width: 100%; padding: 8px 12px; border: 1px solid rgba(59,130,246,0.4); border-radius: 6px; background: rgba(15,23,42,0.5); color: #e2e8f0; font-size: 13px; margin-bottom: 16px; box-sizing: border-box; outline: none; transition: all 0.2s;`;
+    input.style.cssText = `width: 100%; padding: 0 10px; height: 26px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; margin-bottom: 16px; box-sizing: border-box; outline: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing};`;
     input.addEventListener('focus', () => {
-        input.style.borderColor = '#38bdf8';
-        input.style.boxShadow = '0 0 0 2px rgba(56,189,248,0.15)';
+        input.style.borderColor = ZT.primary;
+        input.style.boxShadow = 'none';
+        input.style.outline = `2px solid ${ZT.primaryLight}`;
+        input.style.outlineOffset = '0px';
+        input.style.background = ZT.glassSoft;
     });
     input.addEventListener('blur', () => {
-        input.style.borderColor = 'rgba(59,130,246,0.4)';
+        input.style.borderColor = ZT.border;
         input.style.boxShadow = 'none';
+        input.style.outline = 'none';
+        input.style.background = ZT.glassSunken;
     });
     dialog.appendChild(input);
     
@@ -8586,15 +8558,17 @@ function showCategoryDialog(existingCategory, onSave) {
     btnContainer.style.cssText = `display: flex; gap: 8px; justify-content: flex-end;`;
     
     const cancelBtn = document.createElement('button');
-    cancelBtn.textContent = '✕';
-    cancelBtn.style.cssText = `background: rgba(100,116,139,0.2); border: 1px solid rgba(100,116,139,0.4); color: #94a3b8; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`;
+    cancelBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="6.4" y1="6.4" x2="17.6" y2="17.6"/><line x1="17.6" y1="6.4" x2="6.4" y2="17.6"/></svg>';
+    cancelBtn.style.cssText = `background: transparent; border: 1px solid ${ZT.border}; color: ${ZT.textDim}; width: ${ZS.controlHeight}; height: ${ZS.controlHeight}; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`;
     cancelBtn.addEventListener('mouseenter', () => {
-        cancelBtn.style.background = 'rgba(100,116,139,0.35)';
-        cancelBtn.style.color = '#e2e8f0';
+        cancelBtn.style.background = ZT.glassHover;
+        cancelBtn.style.borderColor = ZT.borderHi;
+        cancelBtn.style.color = ZT.textBright;
     });
     cancelBtn.addEventListener('mouseleave', () => {
-        cancelBtn.style.background = 'rgba(100,116,139,0.2)';
-        cancelBtn.style.color = '#94a3b8';
+        cancelBtn.style.background = 'transparent';
+        cancelBtn.style.borderColor = ZT.border;
+        cancelBtn.style.color = ZT.textDim;
     });
     cancelBtn.onclick = () => {
         document.body.removeChild(overlay);
@@ -8602,13 +8576,15 @@ function showCategoryDialog(existingCategory, onSave) {
     btnContainer.appendChild(cancelBtn);
     
     const confirmBtn = document.createElement('button');
-    confirmBtn.textContent = '✓';
-    confirmBtn.style.cssText = `background: linear-gradient(135deg, #059669 0%, #047857 100%); border: 1px solid rgba(16,185,129,0.6); color: #ffffff; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 700; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`;
+    confirmBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12.8 9.8 17.6 19 6.4"/></svg>';
+    confirmBtn.style.cssText = `background: ${ZS.action.success}; border: 1px solid ${ZS.action.success}; color: #fff; width: ${ZS.controlHeight}; height: ${ZS.controlHeight}; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`;
     confirmBtn.addEventListener('mouseenter', () => {
-        confirmBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+        confirmBtn.style.background = ZS.action.successHover;
+        confirmBtn.style.borderColor = ZS.action.successHover;
     });
     confirmBtn.addEventListener('mouseleave', () => {
-        confirmBtn.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
+        confirmBtn.style.background = ZS.action.success;
+        confirmBtn.style.borderColor = ZS.action.success;
     });
     confirmBtn.onclick = () => {
         const value = input.value.trim();
@@ -8683,7 +8659,7 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
     
     const panel = document.createElement('div');
     panel.id = 'category-dropdown-panel';
-    panel.style.cssText = `position: fixed; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 1px solid rgba(59,130,246,0.4); border-radius: 10px; padding: 14px; width: 280px; max-height: 360px; color: #e2e8f0; box-shadow: 0 12px 40px rgba(0,0,0,0.5); z-index: 10001; display: flex; flex-direction: column; overflow: hidden;`;
+    panel.style.cssText = `position: fixed; background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 12px; width: 280px; max-height: 360px; color: ${ZT.text}; box-shadow: ${ZS.shadow.panel}; backdrop-filter: ${ZS.blur.control}; z-index: 10001; display: flex; flex-direction: column; overflow: hidden;`;
     
     const rect = anchorEl.getBoundingClientRect();
     panel.style.top = (rect.bottom + 6) + 'px';
@@ -8695,23 +8671,31 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
     addInput.type = 'text';
     addInput.placeholder = $t('categoryNamePlaceholder');
     addInput.maxLength = 20;
-    addInput.style.cssText = `flex: 1; padding: 6px 10px; border: 1px solid rgba(59,130,246,0.4); border-radius: 5px; background: rgba(15,23,42,0.5); color: #e2e8f0; font-size: 12px; outline: none; transition: all 0.2s; min-width: 0;`;
+    addInput.style.cssText = `flex: 1; padding: 0 10px; height: 26px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-family: ${ZS.font}; font-size: ${ZF.label}; outline: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}; min-width: 0; box-sizing: border-box;`;
     addInput.addEventListener('focus', () => {
-        addInput.style.borderColor = '#38bdf8';
-        addInput.style.boxShadow = '0 0 0 2px rgba(56,189,248,0.15)';
+        addInput.style.borderColor = ZT.primary;
+        addInput.style.boxShadow = 'none';
+        addInput.style.outline = `2px solid ${ZT.primaryLight}`;
+        addInput.style.outlineOffset = '0px';
+        addInput.style.background = ZT.glassSoft;
     });
     addInput.addEventListener('blur', () => {
-        addInput.style.borderColor = 'rgba(59,130,246,0.4)';
+        addInput.style.borderColor = ZT.border;
         addInput.style.boxShadow = 'none';
+        addInput.style.outline = 'none';
+        addInput.style.background = ZT.glassSunken;
     });
     addRow.appendChild(addInput);
     
-    const addBtn = DOM.btn(`background: linear-gradient(135deg, #059669 0%, #047857 100%); border: 1px solid rgba(16,185,129,0.6); color: #ffffff; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 700; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`, '+');
+    const addBtn = DOM.btn(`background: ${ZS.action.success}; border: 1px solid ${ZS.action.success}; color: #fff; width: 26px; height: 26px; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`, '');
+    addBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
     addBtn.addEventListener('mouseenter', () => {
-        addBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+        addBtn.style.background = ZS.action.successHover;
+        addBtn.style.borderColor = ZS.action.successHover;
     });
     addBtn.addEventListener('mouseleave', () => {
-        addBtn.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
+        addBtn.style.background = ZS.action.success;
+        addBtn.style.borderColor = ZS.action.success;
     });
     addBtn.onclick = () => {
         const value = addInput.value.trim();
@@ -8732,12 +8716,15 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
     };
     addRow.appendChild(addBtn);
 
-    const deleteAllBtn = DOM.btn(`background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); border: 1px solid rgba(239,68,68,0.6); color: #ffffff; width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`, '×');
+    const deleteAllBtn = DOM.btn(`background: ${ZS.action.danger}; border: 1px solid ${ZS.action.danger}; color: #fff; width: 26px; height: 26px; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`, '');
+    deleteAllBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="6.4" y1="6.4" x2="17.6" y2="17.6"/><line x1="17.6" y1="6.4" x2="6.4" y2="17.6"/></svg>';
     deleteAllBtn.addEventListener('mouseenter', () => {
-        deleteAllBtn.style.background = 'linear-gradient(135deg, #f87171 0%, #ef4444 100%)';
+        deleteAllBtn.style.background = ZS.action.dangerHover;
+        deleteAllBtn.style.borderColor = ZS.action.dangerHover;
     });
     deleteAllBtn.addEventListener('mouseleave', () => {
-        deleteAllBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+        deleteAllBtn.style.background = ZS.action.danger;
+        deleteAllBtn.style.borderColor = ZS.action.danger;
     });
     deleteAllBtn.onclick = () => {
         if (customTagCategories.length === 0) {
@@ -8801,25 +8788,25 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
     function renderCategoryList() {
         listContainer.innerHTML = '';
         if (customTagCategories.length === 0) {
-            const emptyMsg = DOM.div(`text-align: center; color: #64748b; padding: 16px 10px; font-size: 12px; border: 1px dashed rgba(100,116,139,0.3); border-radius: 6px;`);
+            const emptyMsg = DOM.div(`text-align: center; color: ${ZT.textFaint}; padding: 16px 10px; font-size: ${ZF.micro}; border: 1px dashed ${ZT.border}; border-radius: ${ZR.sm};`);
             emptyMsg.textContent = $t('uncategorized');
             listContainer.appendChild(emptyMsg);
             return;
         }
         customTagCategories.forEach((cat) => {
-            const row = DOM.div(`display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: rgba(30,41,59,0.5); border: 1px solid rgba(59,130,246,0.12); border-radius: 6px; margin-bottom: 4px; transition: all 0.15s ease;`);
+            const row = DOM.div(`display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 10px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; margin-bottom: 4px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`);
             row.addEventListener('mouseenter', () => {
-                row.style.borderColor = 'rgba(59,130,246,0.35)';
-                row.style.background = 'rgba(30,41,59,0.85)';
+                row.style.borderColor = ZT.borderHi;
+                row.style.background = ZT.glassHover;
             });
             row.addEventListener('mouseleave', () => {
-                row.style.borderColor = 'rgba(59,130,246,0.12)';
-                row.style.background = 'rgba(30,41,59,0.5)';
+                row.style.borderColor = ZT.border;
+                row.style.background = ZT.glassSunken;
             });
             
             const leftPart = DOM.div(`display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0;`);
 
-            const catName = DOM.span(`color: #e2e8f0; font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`);
+            const catName = DOM.span(`color: ${ZT.text}; font-size: ${ZF.label}; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`);
             catName.textContent = cat;
             leftPart.appendChild(catName);
             row.appendChild(leftPart);
@@ -8827,15 +8814,15 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
             const btnGroup = DOM.div(`display: flex; gap: 4px; flex-shrink: 0;`);
             
             const editBtn = document.createElement('button');
-            editBtn.textContent = '✏️';
-            editBtn.style.cssText = `background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.25); color: #93c5fd; width: 24px; height: 24px; border-radius: 5px; cursor: pointer; font-size: 10px; transition: all 0.15s ease; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`;
+            editBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+            editBtn.style.cssText = `background: transparent; border: none; color: ${ZT.textDim}; width: ${ZS.controlHeight}; height: ${ZS.controlHeight}; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`;
             editBtn.addEventListener('mouseenter', () => {
-                editBtn.style.background = 'rgba(59,130,246,0.25)';
-                editBtn.style.borderColor = 'rgba(59,130,246,0.45)';
+                editBtn.style.background = ZT.glassHover;
+                editBtn.style.color = ZT.textBright;
             });
             editBtn.addEventListener('mouseleave', () => {
-                editBtn.style.background = 'rgba(59,130,246,0.12)';
-                editBtn.style.borderColor = 'rgba(59,130,246,0.25)';
+                editBtn.style.background = 'transparent';
+                editBtn.style.color = ZT.textDim;
             });
             editBtn.onclick = (e) => {
                 e.stopPropagation();
@@ -8848,15 +8835,15 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
             btnGroup.appendChild(editBtn);
             
             const delBtn = document.createElement('button');
-            delBtn.textContent = '✕';
-            delBtn.style.cssText = `background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); color: #fca5a5; width: 24px; height: 24px; border-radius: 5px; cursor: pointer; font-size: 10px; transition: all 0.15s ease; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`;
+            delBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="6.4" y1="6.4" x2="17.6" y2="17.6"/><line x1="17.6" y1="6.4" x2="6.4" y2="17.6"/></svg>';
+            delBtn.style.cssText = `background: transparent; border: none; color: ${ZT.textDim}; width: ${ZS.controlHeight}; height: ${ZS.controlHeight}; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`;
             delBtn.addEventListener('mouseenter', () => {
-                delBtn.style.background = 'rgba(239,68,68,0.2)';
-                delBtn.style.borderColor = 'rgba(239,68,68,0.45)';
+                delBtn.style.background = ZT.errorSoft;
+                delBtn.style.color = ZT.error;
             });
             delBtn.addEventListener('mouseleave', () => {
-                delBtn.style.background = 'rgba(239,68,68,0.08)';
-                delBtn.style.borderColor = 'rgba(239,68,68,0.2)';
+                delBtn.style.background = 'transparent';
+                delBtn.style.color = ZT.textDim;
             });
             delBtn.onclick = async (e) => {
                 e.stopPropagation();
@@ -8914,11 +8901,11 @@ function createTagManagementForm(tagToEdit = null) {
         tagSelectorDialog.managementButtonsContainer.style.display = 'none';
     }
     
-    const title = DOM.div(`color: #38f2f8ff; font-size: 18px; font-weight: 600; margin-bottom: 20px; text-align: center; flex-shrink: 0;`);
+    const title = DOM.div(`color: ${ZT.textBright}; font-size: ${ZF.display}; font-weight: 600; margin-bottom: 20px; text-align: center; flex-shrink: 0;`);
     title.textContent = tagToEdit ? $t('editCustomTag') : $t('addCustomTag');
     tagContent.appendChild(title);
     
-    const formContainer = DOM.div(`background: linear-gradient(135deg, #2d3748 0%, #1e293b 100%); border: 1px solid rgba(59,130,246,0.3); border-radius: 8px; padding: 12px; max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;`);
+    const formContainer = DOM.div(`background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.lg}; padding: 12px; max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;`);
     tagContent.appendChild(formContainer);
     
     const mainContentContainer = DOM.div(`display: flex; gap: 10px; margin-bottom: 12px; align-items: stretch; flex: 1; min-height: 0; overflow: hidden;`);
@@ -8928,18 +8915,18 @@ function createTagManagementForm(tagToEdit = null) {
     mainContentContainer.appendChild(leftPreviewContainer);
     
     const previewLabel = document.createElement('label');
-    previewLabel.style.cssText = `display: block; color: #3b82f6; font-weight: 600; margin-bottom: 8px; font-size: 14px; text-shadow: 0 1px 2px rgba(59,130,246,0.3); flex-shrink: 0;`;
+    previewLabel.style.cssText = `display: block; color: ${ZT.textLabel}; font-weight: 600; margin-bottom: 8px; font-size: ${ZF.label}; flex-shrink: 0;`;
     previewLabel.textContent = $t('previewImage');
     leftPreviewContainer.appendChild(previewLabel);
     
-    const previewContainer = DOM.div(`width: 380px; max-width: 100%; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(59,130,246,0.3); border-radius: 6px; background: rgba(15,23,42,0.5); margin-bottom: 10px; margin-left: auto; margin-right: auto; position: relative; overflow: hidden;`);
+    const previewContainer = DOM.div(`width: 380px; max-width: 100%; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; margin-bottom: 10px; margin-left: auto; margin-right: auto; position: relative; overflow: hidden;`);
     
-    const noImageHint = DOM.div(`display: flex; flex-direction: column; align-items: center; justify-content: center; color: #94a3b8; opacity: 0.7; gap: 10px;`);
+    const noImageHint = DOM.div(`display: flex; flex-direction: column; align-items: center; justify-content: center; color: ${ZT.textFaint}; gap: 10px;`);
     
-    const imageIcon = DOM.div(`font-size: 48px;`);
-    imageIcon.textContent = '📷';
+    const imageIcon = DOM.div(`display: flex; align-items: center; justify-content: center; color: ${ZT.textGhost};`);
+    imageIcon.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m5 17 4.5-4.5 3.5 3.5 2.5-2.5L19 17"/></svg>';
     
-    const hintText = DOM.div(`font-size: 16px; font-weight: 500;`);
+    const hintText = DOM.div(`font-size: ${ZF.label}; font-weight: 500;`);
     hintText.textContent = $t('noImage');
     
     noImageHint.appendChild(imageIcon);
@@ -8984,13 +8971,15 @@ function createTagManagementForm(tagToEdit = null) {
     const buttonContainer = DOM.div(`display: flex; gap: 10px; justify-content: center; margin-top: 10px; flex-wrap: wrap; flex-shrink: 0;`);
     leftPreviewContainer.appendChild(buttonContainer);
     
-    const previewButton = DOM.btn(`background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); border: 1px solid rgba(59,130,246,0.7); color: #ffffff; padding: 6px 16px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.3s ease; white-space: nowrap;`, $t('uploadImage'));
+    const previewButton = DOM.btn(`background: ${ZS.action.primary}; border: 1px solid ${ZS.action.primary}; color: #fff; padding: 0 16px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.label}; font-weight: 600; line-height: 1; height: 28px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; white-space: nowrap;`, $t('uploadImage'));
     previewButton.addEventListener('mouseenter', () => {
-        previewButton.style.background = 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)';
-        previewButton.style.boxShadow = '0 2px 4px rgba(59,130,246,0.2), 0 1px 2px rgba(0,0,0,0.1)';
+        previewButton.style.background = ZS.action.primaryHover;
+        previewButton.style.borderColor = ZS.action.primaryHover;
+        previewButton.style.boxShadow = ZS.shadow.control;
     });
     previewButton.addEventListener('mouseleave', () => {
-        previewButton.style.background = 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)';
+        previewButton.style.background = ZS.action.primary;
+        previewButton.style.borderColor = ZS.action.primary;
         previewButton.style.boxShadow = 'none';
     });
     previewButton.onclick = () => {
@@ -8998,13 +8987,15 @@ function createTagManagementForm(tagToEdit = null) {
     };
     buttonContainer.appendChild(previewButton);
     
-    const deleteButton = DOM.btn(`background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); border: 1px solid rgba(220,38,38,0.7); color: #ffffff; padding: 6px 16px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.3s ease; white-space: nowrap; display: none;`, $t('deleteImage'));
+    const deleteButton = DOM.btn(`background: ${ZS.action.danger}; border: 1px solid ${ZS.action.danger}; color: #fff; padding: 0 16px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.label}; font-weight: 600; line-height: 1; height: 28px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; white-space: nowrap; display: none;`, $t('deleteImage'));
     deleteButton.addEventListener('mouseenter', () => {
-        deleteButton.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
-        deleteButton.style.boxShadow = '0 2px 4px rgba(220,38,38,0.2), 0 1px 2px rgba(0,0,0,0.1)';
+        deleteButton.style.background = ZS.action.dangerHover;
+        deleteButton.style.borderColor = ZS.action.dangerHover;
+        deleteButton.style.boxShadow = ZS.shadow.control;
     });
     deleteButton.addEventListener('mouseleave', () => {
-        deleteButton.style.background = 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)';
+        deleteButton.style.background = ZS.action.danger;
+        deleteButton.style.borderColor = ZS.action.danger;
         deleteButton.style.boxShadow = 'none';
     });
     deleteButton.onclick = () => {
@@ -9027,7 +9018,7 @@ function createTagManagementForm(tagToEdit = null) {
     rightFormContainer.appendChild(nameContainer);
     
     const nameLabel = document.createElement('label');
-    nameLabel.style.cssText = `display: block; color: #cbd5e1; font-weight: 500; margin-bottom: 8px; font-size: 13px;`;
+    nameLabel.style.cssText = `display: block; color: ${ZT.textLabel}; font-weight: 600; margin-bottom: 6px; font-size: ${ZF.label};`;
     nameLabel.textContent = $t('tagNameLabel');
     nameContainer.appendChild(nameLabel);
     
@@ -9036,14 +9027,19 @@ function createTagManagementForm(tagToEdit = null) {
     nameInput.placeholder = $t('tagNamePlaceholder');
     nameInput.value = tagToEdit?.display || '';
     nameInput.maxLength = 18;
-    nameInput.style.cssText = `width: 100%; padding: 10px; border: 1px solid rgba(148,163,184,0.25); border-radius: 6px; background: rgba(15,23,42,0.8); color: #e2e8f0; font-size: 14px; outline: none; transition: all 0.2s;`;
+    nameInput.style.cssText = `width: 100%; padding: 0 10px; height: 26px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-family: ${ZS.font}; font-size: ${ZF.label}; outline: none; box-sizing: border-box; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
     nameInput.addEventListener('focus', () => {
-        nameInput.style.borderColor = '#60a5fa';
-        nameInput.style.boxShadow = '0 0 0 2px rgba(96,165,250,0.15)';
+        nameInput.style.borderColor = ZT.primary;
+        nameInput.style.boxShadow = 'none';
+        nameInput.style.outline = `2px solid ${ZT.primaryLight}`;
+        nameInput.style.outlineOffset = '0px';
+        nameInput.style.background = ZT.glassSoft;
     });
     nameInput.addEventListener('blur', () => {
-        nameInput.style.borderColor = 'rgba(148,163,184,0.25)';
+        nameInput.style.borderColor = ZT.border;
         nameInput.style.boxShadow = 'none';
+        nameInput.style.outline = 'none';
+        nameInput.style.background = ZT.glassSunken;
     });
     
     function countChineseAndEnglishEdit(text) {
@@ -9093,7 +9089,7 @@ function createTagManagementForm(tagToEdit = null) {
     rightFormContainer.appendChild(categoryContainer);
     
     const categoryLabel = document.createElement('label');
-    categoryLabel.style.cssText = `display: block; color: #cbd5e1; font-weight: 500; margin-bottom: 8px; font-size: 13px;`;
+    categoryLabel.style.cssText = `display: block; color: ${ZT.textLabel}; font-weight: 600; margin-bottom: 6px; font-size: ${ZF.label};`;
     categoryLabel.textContent = $t('tagCategory');
     categoryContainer.appendChild(categoryLabel);
     
@@ -9115,21 +9111,26 @@ function createTagManagementForm(tagToEdit = null) {
     rightFormContainer.appendChild(contentContainer);
     
     const contentLabel = document.createElement('label');
-    contentLabel.style.cssText = `display: block; color: #cbd5e1; font-weight: 500; margin-bottom: 8px; font-size: 13px;`;
+    contentLabel.style.cssText = `display: block; color: ${ZT.textLabel}; font-weight: 600; margin-bottom: 6px; font-size: ${ZF.label};`;
     contentLabel.textContent = $t('tagContentLabel');
     contentContainer.appendChild(contentLabel);
     
     const contentTextarea = document.createElement('textarea');
     contentTextarea.placeholder = $t('enterTagContent');
     contentTextarea.value = tagToEdit?.value || '';
-    contentTextarea.style.cssText = `width: 100%; padding: 10px; border: 1px solid rgba(148,163,184,0.25); border-radius: 6px; background: rgba(15,23,42,0.8); color: #e2e8f0; font-size: 14px; resize: none; flex: 1; min-height: 0; font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB", sans-serif; outline: none; transition: all 0.2s;`;
+    contentTextarea.style.cssText = `width: 100%; padding: 10px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; line-height: ${ZF.lhBase}; resize: none; flex: 1; min-height: 0; font-family: ${ZS.font}; outline: none; box-sizing: border-box; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
     contentTextarea.addEventListener('focus', () => {
-        contentTextarea.style.borderColor = '#60a5fa';
-        contentTextarea.style.boxShadow = '0 0 0 2px rgba(96,165,250,0.15)';
+        contentTextarea.style.borderColor = ZT.primary;
+        contentTextarea.style.boxShadow = 'none';
+        contentTextarea.style.outline = `2px solid ${ZT.primaryLight}`;
+        contentTextarea.style.outlineOffset = '0px';
+        contentTextarea.style.background = ZT.glassSoft;
     });
     contentTextarea.addEventListener('blur', () => {
-        contentTextarea.style.borderColor = 'rgba(148,163,184,0.25)';
+        contentTextarea.style.borderColor = ZT.border;
         contentTextarea.style.boxShadow = 'none';
+        contentTextarea.style.outline = 'none';
+        contentTextarea.style.background = ZT.glassSunken;
     });
     contentContainer.appendChild(contentTextarea);
     
@@ -9150,21 +9151,21 @@ function createTagManagementForm(tagToEdit = null) {
         }
     });
     
-    const charStatsContainer = DOM.div(`padding: 8px 12px; background: rgba(15,23,42,0.4); border: 1px solid rgba(59,130,246,0.2); border-radius: 4px; font-size: 12px; color: #94a3b8; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; flex: 1; min-width: 250px; align-self: center;`);
+    const charStatsContainer = DOM.div(`padding: 8px 12px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; font-size: ${ZF.micro}; color: ${ZT.textFaint}; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; flex: 1; min-width: 250px; align-self: center;`);
     
     const statsLeft = DOM.div(`display: flex; gap: 15px; flex-wrap: wrap;`);
     
     const charCountSpan = document.createElement('span');
-    charCountSpan.innerHTML = `${$t('charCount')}: <span style="color: white;">0</span>`;
-    charCountSpan.style.cssText = `font-weight: 500; color: #3b82f6; text-shadow: 0 1px 2px rgba(59,130,246,0.3);`;
+    charCountSpan.innerHTML = `${$t('charCount')}: <span style="color: ${ZT.textBright};">0</span>`;
+    charCountSpan.style.cssText = `font-weight: 600; color: ${ZT.primaryLight};`;
     
     const lineCountSpan = document.createElement('span');
-    lineCountSpan.innerHTML = `${$t('lineCount')}: <span style="color: white;">1</span>`;
-    lineCountSpan.style.cssText = `font-weight: 500; color: #10b981; text-shadow: 0 1px 2px rgba(16,185,129,0.3);`;
+    lineCountSpan.innerHTML = `${$t('lineCount')}: <span style="color: ${ZT.textBright};">1</span>`;
+    lineCountSpan.style.cssText = `font-weight: 600; color: ${ZT.success};`;
     
     const punctuationCountSpan = document.createElement('span');
-    punctuationCountSpan.innerHTML = `${$t('punctuationCount')}: <span style="color: white;">0</span>`;
-    punctuationCountSpan.style.cssText = `font-weight: 500; color: #8b5cf6; text-shadow: 0 1px 2px rgba(139,92,246,0.3);`;
+    punctuationCountSpan.innerHTML = `${$t('punctuationCount')}: <span style="color: ${ZT.textBright};">0</span>`;
+    punctuationCountSpan.style.cssText = `font-weight: 600; color: ${ZT.accent};`;
     
     statsLeft.appendChild(charCountSpan);
     statsLeft.appendChild(lineCountSpan);
@@ -9187,16 +9188,16 @@ function createTagManagementForm(tagToEdit = null) {
         const punctuationRegex = /[，。！？；：""''（）【】《》〈〉「」『』—…·、.,;:!?()[\]{}"'\-]/g;
         const punctuationCount = (text.match(punctuationRegex) || []).length;
         
-        charCountSpan.innerHTML = `${$t('charCount')}: <span style="color: white;">${charCount}</span>`;
-        lineCountSpan.innerHTML = `${$t('lineCount')}: <span style="color: white;">${lineCount}</span>`;
-        punctuationCountSpan.innerHTML = `${$t('punctuationCount')}: <span style="color: white;">${punctuationCount}</span>`;
+        charCountSpan.innerHTML = `${$t('charCount')}: <span style="color: ${ZT.textBright};">${charCount}</span>`;
+        lineCountSpan.innerHTML = `${$t('lineCount')}: <span style="color: ${ZT.textBright};">${lineCount}</span>`;
+        punctuationCountSpan.innerHTML = `${$t('punctuationCount')}: <span style="color: ${ZT.textBright};">${punctuationCount}</span>`;
         
         if (charCount > 1000) {
-            charCountSpan.style.color = '#f59e0b';
+            charCountSpan.style.color = ZT.warn;
         } else if (charCount > 2000) {
-            charCountSpan.style.color = '#ef4444';
+            charCountSpan.style.color = ZT.error;
         } else {
-            charCountSpan.style.color = '#94a3b8';
+            charCountSpan.style.color = ZT.primaryLight;
         }
     }
     
@@ -9204,23 +9205,27 @@ function createTagManagementForm(tagToEdit = null) {
     
     updateCharStats();
     
-    const saveButton = DOM.btn(`background: linear-gradient(135deg, #059669 0%, #047857 100%); border: 1px solid rgba(16,185,129,0.7); color: #ffffff; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; min-width: 80px; white-space: nowrap; align-self: center;`, $t('save'));
+    const saveButton = DOM.btn(`background: ${ZS.action.success}; border: 1px solid ${ZS.action.success}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-size: ${ZF.label}; font-weight: 600; line-height: 1; height: 30px; min-width: 80px; white-space: nowrap; align-self: center; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`, $t('save'));
     saveButton.addEventListener('mouseenter', () => {
-        saveButton.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-        saveButton.style.boxShadow = '0 2px 4px rgba(16,185,129,0.2), 0 1px 2px rgba(0,0,0,0.1)';
+        saveButton.style.background = ZS.action.successHover;
+        saveButton.style.borderColor = ZS.action.successHover;
+        saveButton.style.boxShadow = ZS.shadow.control;
     });
     saveButton.addEventListener('mouseleave', () => {
-        saveButton.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
+        saveButton.style.background = ZS.action.success;
+        saveButton.style.borderColor = ZS.action.success;
         saveButton.style.boxShadow = 'none';
     });
     
-    const backButton = DOM.btn(`background: linear-gradient(135deg, #64748b 0%, #475569 100%); border: 1px solid rgba(100,116,139,0.7); color: #ffffff; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s ease; line-height: 1.2; min-width: 80px; white-space: nowrap; align-self: center;`, $t('back'));
+    const backButton = DOM.btn(`background: ${ZS.action.neutral}; border: 1px solid ${ZS.action.neutral}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-size: ${ZF.label}; font-weight: 600; line-height: 1; height: 30px; min-width: 80px; white-space: nowrap; align-self: center; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`, $t('back'));
     backButton.addEventListener('mouseenter', () => {
-        backButton.style.background = 'linear-gradient(135deg, #718096 0%, #64748b 100%)';
-        backButton.style.boxShadow = '0 2px 4px rgba(100,116,139,0.2), 0 1px 2px rgba(0,0,0,0.1)';
+        backButton.style.background = ZS.action.neutralHover;
+        backButton.style.borderColor = ZS.action.neutralHover;
+        backButton.style.boxShadow = ZS.shadow.control;
     });
     backButton.addEventListener('mouseleave', () => {
-        backButton.style.background = 'linear-gradient(135deg, #64748b 0%, #475569 100%)';
+        backButton.style.background = ZS.action.neutral;
+        backButton.style.borderColor = ZS.action.neutral;
         backButton.style.boxShadow = 'none';
     });
     
@@ -9623,17 +9628,17 @@ function showTagsFromSubSub(category, subCategory, subSubCategory) {
     
     if (tagSelectorDialog.subCategoryTabs) {
         tagSelectorDialog.subCategoryTabs.style.display = 'flex';
-        tagSelectorDialog.subCategoryTabs.style.minHeight = '45px';
+        tagSelectorDialog.subCategoryTabs.style.minHeight = '40px';
         tagSelectorDialog.subCategoryTabs.style.overflow = 'visible';
     }
     if (tagSelectorDialog.subSubCategoryTabs) {
         tagSelectorDialog.subSubCategoryTabs.style.display = 'flex';
-        tagSelectorDialog.subSubCategoryTabs.style.minHeight = '40px';
+        tagSelectorDialog.subSubCategoryTabs.style.minHeight = '36px';
         tagSelectorDialog.subSubCategoryTabs.style.overflow = 'visible';
     }
     if (tagSelectorDialog.subSubSubCategoryTabs) {
         tagSelectorDialog.subSubSubCategoryTabs.style.display = 'none';
-        tagSelectorDialog.subSubSubCategoryTabs.style.minHeight = '35px';
+        tagSelectorDialog.subSubSubCategoryTabs.style.minHeight = '32px';
         tagSelectorDialog.subSubSubCategoryTabs.style.overflow = 'visible';
     }
     
@@ -9662,39 +9667,18 @@ function showTagsFromSubSub(category, subCategory, subSubCategory) {
     }
     const tags = tagsData[category][subCategory][subSubCategory];
     tags.forEach(tagObj => {
-        const tagElement = document.createElement('span');
-        tagElement.style.cssText = `display: inline-block; padding: 6px 12px; margin: 4px; background: #444; color: '#ccc'; border-radius: 16px; cursor: pointer; transition: all 0.2s; font-size: 14px; position: relative; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
-
-        const translatedDisplay = $tag(tagObj.display, tagObj.value);
-        const displayText = translatedDisplay.length > 13 ? translatedDisplay.substring(0, 13) + '...' : translatedDisplay;
-        tagElement.textContent = displayText;
-        tagElement.dataset.value = tagObj.value;
-        tagElement.dataset.originalDisplay = tagObj.display;
-
-        if (isTagSelected(tagObj.value)) {
-            tagElement.style.backgroundColor = '#22c55e';
-            tagElement.style.color = '#fff';
-        }
-
-        const createCustomTooltip = () => {
-            const tooltip = document.createElement('div');
-            tooltip.style.cssText = `position: absolute; background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; z-index: 10000; border: 1px solid #3b82f6; box-shadow: 0 4px 12px rgba(59,130,246,0.3); pointer-events: none; opacity: 0; transition: opacity 0.2s ease; transform: translateY(-100%) translateY(-8px); max-width: 300px; word-wrap: break-word;`;
-            tooltip.textContent = tagObj.value;
-            return tooltip;
-        };
+        const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
+        tagElement.style.margin = '4px';
 
         let tooltip = null;
 
         tagElement.onmouseenter = (e) => {
-            if (!isTagSelected(tagObj.value)) {
-                tagElement.style.backgroundColor = 'rgb(49, 84, 136)';
-                tagElement.style.color = '#fff';
-            }
+            applyTagChipState(tagElement, isTagSelected(tagObj.value) ? 'selectedHover' : 'hover');
             if (tooltip && tooltip.parentNode) {
                 tooltip.parentNode.removeChild(tooltip);
                 tooltip = null;
             }
-            tooltip = createCustomTooltip();
+            tooltip = createTooltip(tagObj.value);
             document.body.appendChild(tooltip);
             const rect = tagElement.getBoundingClientRect();
             tooltip.style.left = rect.left + (rect.width / 2) - (tooltip.offsetWidth / 2) + 'px';
@@ -9703,14 +9687,7 @@ function showTagsFromSubSub(category, subCategory, subSubCategory) {
         };
 
         tagElement.onmouseleave = () => {
-            const currentlySelected = isTagSelected(tagObj.value);
-            if (!currentlySelected) {
-                tagElement.style.backgroundColor = '#444';
-                tagElement.style.color = '#ccc';
-            } else {
-                tagElement.style.backgroundColor = '#22c55e';
-                tagElement.style.color = '#fff';
-            }
+            applyTagChipState(tagElement, isTagSelected(tagObj.value) ? 'selected' : 'idle');
             if (tooltip) {
                 tooltip.style.opacity = '0';
                 setTimeout(() => {
@@ -9747,17 +9724,17 @@ function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubC
     
     if (tagSelectorDialog.subCategoryTabs) {
         tagSelectorDialog.subCategoryTabs.style.display = 'flex';
-        tagSelectorDialog.subCategoryTabs.style.minHeight = '45px';
+        tagSelectorDialog.subCategoryTabs.style.minHeight = '40px';
         tagSelectorDialog.subCategoryTabs.style.overflow = 'visible';
     }
     if (tagSelectorDialog.subSubCategoryTabs) {
         tagSelectorDialog.subSubCategoryTabs.style.display = 'flex';
-        tagSelectorDialog.subSubCategoryTabs.style.minHeight = '40px';
+        tagSelectorDialog.subSubCategoryTabs.style.minHeight = '36px';
         tagSelectorDialog.subSubCategoryTabs.style.overflow = 'visible';
     }
     if (tagSelectorDialog.subSubSubCategoryTabs) {
         tagSelectorDialog.subSubSubCategoryTabs.style.display = 'flex';
-        tagSelectorDialog.subSubSubCategoryTabs.style.minHeight = '35px';
+        tagSelectorDialog.subSubSubCategoryTabs.style.minHeight = '32px';
         tagSelectorDialog.subSubSubCategoryTabs.style.overflow = 'visible';
     }
     
@@ -9787,38 +9764,18 @@ function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubC
 
     const tags = tagsData[category][subCategory][subSubCategory][subSubSubCategory];
     tags.forEach(tagObj => {
-        const tagElement = document.createElement('span');
-        tagElement.style.cssText = `display: inline-block; padding: 6px 12px; margin: 4px; background: #444; color: '#ccc'; border-radius: 16px; cursor: pointer; transition: all 0.2s; font-size: 14px; position: relative;`;
-
-        const translatedDisplay = $tag(tagObj.display, tagObj.value);
-        const displayText = translatedDisplay.length > 13 ? translatedDisplay.substring(0, 13) + '...' : translatedDisplay;
-        tagElement.textContent = displayText;
-        tagElement.dataset.value = tagObj.value;
-        tagElement.dataset.originalDisplay = tagObj.display;
-
-        if (isTagSelected(tagObj.value)) {
-            tagElement.style.backgroundColor = '#22c55e';
-            tagElement.style.color = '#fff';
-        }
+        const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
+        tagElement.style.margin = '4px';
 
         let tooltip = null;
-        const createCustomTooltip = () => {
-            const tooltip = document.createElement('div');
-            tooltip.style.cssText = `position: absolute; background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; z-index: 10000; border: 1px solid #3b82f6; box-shadow: 0 4px 12px rgba(59,130,246,0.3); pointer-events: none; opacity: 0; transition: opacity 0.2s ease; transform: translateY(-100%) translateY(-8px); max-width: 300px; word-wrap: break-word;`;
-            tooltip.textContent = tagObj.value;
-            return tooltip;
-        };
 
         tagElement.onmouseenter = (e) => {
-            if (!isTagSelected(tagObj.value)) {
-                tagElement.style.backgroundColor = 'rgb(49, 84, 136)';
-                tagElement.style.color = '#fff';
-            }
+            applyTagChipState(tagElement, isTagSelected(tagObj.value) ? 'selectedHover' : 'hover');
             if (tooltip && tooltip.parentNode) {
                 tooltip.parentNode.removeChild(tooltip);
                 tooltip = null;
             }
-            tooltip = createCustomTooltip();
+            tooltip = createTooltip(tagObj.value);
             document.body.appendChild(tooltip);
             const rect = tagElement.getBoundingClientRect();
             tooltip.style.left = rect.left + (rect.width / 2) - (tooltip.offsetWidth / 2) + 'px';
@@ -9827,14 +9784,7 @@ function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubC
         };
 
         tagElement.onmouseleave = () => {
-            const currentlySelected = isTagSelected(tagObj.value);
-            if (!currentlySelected) {
-                tagElement.style.backgroundColor = '#444';
-                tagElement.style.color = '#ccc';
-            } else {
-                tagElement.style.backgroundColor = '#22c55e';
-                tagElement.style.color = '#fff';
-            }
+            applyTagChipState(tagElement, isTagSelected(tagObj.value) ? 'selected' : 'idle');
             if (tooltip) {
                 tooltip.style.opacity = '0';
                 setTimeout(() => {
@@ -9917,7 +9867,7 @@ function categoryHasSelectedTags(category, subCategory = null, subSubCategory = 
 function createRedDotIndicator() {
     const redDot = document.createElement('div');
     redDot.className = 'red-dot-indicator';
-    redDot.style.cssText = `position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 4px rgba(34,197,94,0.6); z-index: 10; display: none;`;
+    redDot.style.cssText = `position: absolute; top: 6px; right: 6px; width: 5px; height: 5px; background: ${ZT.primaryLight}; border-radius: ${ZR.pill}; box-shadow: 0 0 0 2px ${ZT.glassSoft}; z-index: 10; display: none;`;
     return redDot;
 }
 
@@ -10005,21 +9955,18 @@ function toggleTag(tag, element) {
     
     if (selectedTags.has(tag)) {
         selectedTags.delete(tag);
-        element.style.backgroundColor = '#444';
-        element.style.color = '#ccc';
+        applyTagChipState(element, 'idle');
     } else {
         if (isInspirationSuite) {
             selectedTags.clear();
             if (tagSelectorDialog && tagSelectorDialog.tagContent) {
                 tagSelectorDialog.tagContent.querySelectorAll('span[data-value]').forEach(el => {
-                    el.style.backgroundColor = '#444';
-                    el.style.color = '#ccc';
+                    applyTagChipState(el, 'idle');
                 });
             }
         }
         selectedTags.set(tag, 1.0);
-        element.style.backgroundColor = '#22c55e';
-        element.style.color = '#fff';
+        applyTagChipState(element, 'selected');
     }
 
     updateSelectedTags();
@@ -10055,16 +10002,16 @@ function updateSelectedTags() {
 window.updateSelectedTags = updateSelectedTags;
 
 const SELECTED_TAG_STYLES = {
-    container: 'display: flex; flex-direction: column; align-items: center; margin: 0 4px; background: transparent; position: relative;',
-    tagElement: 'background: linear-gradient(135deg, #4a9eff 0%, #1e88e5 100%); color: #fff; padding: 3px 8px; border-radius: 6px; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; max-width: 200px; min-width: 90px; justify-content: space-between; margin: 0 0 2px 0; box-shadow: 0 2px 4px rgba(74,158,255,0.4), 0 1px 2px rgba(74,158,255,0.2); border: 1px solid rgba(30,136,229,0.8); transition: all 0.3s ease;',
+    container: 'display: flex; flex-direction: column; align-items: center; margin: 0 2px; background: transparent; position: relative;',
+    tagElement: `background: ${ZT.chip}; color: ${ZT.chipInk}; padding: 2px 8px; border-radius: ${ZR.md}; font-size: ${ZF.label}; font-weight: 600; line-height: 1.5; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; max-width: 200px; min-width: 90px; justify-content: space-between; margin: 0 0 2px 0; border: 1px solid ${ZT.borderHi}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`,
     tagText: 'flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;',
-    weightDisplay: 'font-size: 10px; background: rgba(255,255,255,0.2); padding: 1px 4px; border-radius: 3px; min-width: 10px; text-align: center; cursor: pointer; user-select: none;',
-    removeBtn: 'font-size: 8px; font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB", sans-serif; font-weight: bold; cursor: pointer; opacity: 0.8; background-color: #3b7ddd; color: white; border-radius: 50%; width: 14px; height: 14px; min-width: 14px; min-height: 14px; display: flex; align-items: center; justify-content: center; transition: background-color 0.2s; line-height: 1; text-align: center; padding: 0; margin: 0; transform: translate(0, 0); flex-shrink: 0; box-sizing: border-box;',
-    weightControl: 'display: none; position: absolute; top: 0; left: 0; right: 26px; height: 100%; align-items: center; justify-content: center; background: rgba(74,158,255,0.95); border-radius: 6px; z-index: 10; opacity: 0; transition: opacity 0.2s ease;',
-    weightEditor: 'display: flex; align-items: center; background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%); border: 1px solid #4a9eff; border-radius: 4px; overflow: hidden; height: 15px; box-shadow: 0 2px 8px rgba(74,158,255,0.4);',
-    weightBtn: 'font-size: 11px; font-weight: bold; cursor: pointer; color: #fff; width: 15px; height: 15px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s;',
-    weightValueDisplay: 'font-size: 11px; font-weight: 700; color: #fff; min-width: 26px; text-align: center; cursor: pointer; user-select: none; height: 100%; display: flex; align-items: center; justify-content: center; text-shadow: 0 0 6px rgba(0,0,0,0.8), 0 0 2px rgba(0,0,0,1);',
-    chineseName: 'font-size: 10px; color: #22c55e; text-align: center; white-space: normal; word-break: break-word; overflow-wrap: anywhere; border: 1px solid #22c55e; width: 100%; max-height: 64px; overflow-y: auto; box-sizing: border-box; border-radius: 4px; padding: 0px 4px;'
+    weightDisplay: `font-size: ${ZF.micro}; background: rgba(255,255,255,0.18); padding: 0 5px; border-radius: ${ZR.sm}; min-width: 12px; text-align: center; cursor: pointer; user-select: none; font-weight: 600;`,
+    removeBtn: `font-size: ${ZF.micro}; font-family: ${ZS.font}; font-weight: 600; cursor: pointer; opacity: 0.85; background-color: ${ZS.action.primary}; color: #fff; border-radius: ${ZR.pill}; width: 16px; height: 16px; min-width: 16px; min-height: 16px; display: flex; align-items: center; justify-content: center; transition: background-color ${ZM.fast} ${ZM.easing}; line-height: 1; text-align: center; padding: 0; margin: 0; flex-shrink: 0; box-sizing: border-box;`,
+    weightControl: `display: none; position: absolute; top: 0; left: 0; right: 28px; height: 100%; align-items: center; justify-content: center; background: ${ZT.glassDeep}; border-radius: ${ZR.md}; z-index: 10; opacity: 0; transition: opacity ${ZM.fast} ${ZM.easing};`,
+    weightEditor: `display: flex; align-items: center; background: ${ZT.glassSunken}; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.sm}; overflow: hidden; height: 18px; box-shadow: ${ZS.shadow.control};`,
+    weightBtn: `font-size: ${ZF.micro}; font-weight: 600; cursor: pointer; color: ${ZT.textBright}; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background-color ${ZM.fast} ${ZM.easing};`,
+    weightValueDisplay: `font-size: ${ZF.micro}; font-weight: 600; color: ${ZT.textBright}; min-width: 28px; text-align: center; cursor: pointer; user-select: none; height: 100%; display: flex; align-items: center; justify-content: center;`,
+    chineseName: `font-size: ${ZF.micro}; color: ${ZT.textFaint}; text-align: center; white-space: normal; word-break: break-word; overflow-wrap: anywhere; width: 100%; max-height: 64px; overflow-y: auto; box-sizing: border-box; padding: 0 4px;`
 };
 
 function findChineseNameForTag(tag, data) {
@@ -10094,30 +10041,26 @@ function findChineseNameForTag(tag, data) {
 function createWeightEditor(tag, updateWeightDisplay, updateWeightValueDisplay) {
     const weightEditor = DOM.div(SELECTED_TAG_STYLES.weightEditor);
     
-    const decreaseBtn = DOM.span(SELECTED_TAG_STYLES.weightBtn + ' background: #ff6b6b; border-right: 1px solid rgba(255,255,255,0.3);', '−');
+    const decreaseBtn = DOM.span(SELECTED_TAG_STYLES.weightBtn + ` background: ${ZS.action.danger}; border-right: 1px solid ${ZT.border};`, '−');
     const weightValueDisplay = DOM.span(SELECTED_TAG_STYLES.weightValueDisplay);
-    const increaseBtn = DOM.span(SELECTED_TAG_STYLES.weightBtn + ' background: #51cf66; border-left: 1px solid rgba(255,255,255,0.3);', '+');
+    const increaseBtn = DOM.span(SELECTED_TAG_STYLES.weightBtn + ` background: ${ZS.action.success}; border-left: 1px solid ${ZT.border};`, '+');
     
     const updateWeightValue = (w) => {
         weightValueDisplay.textContent = w.toFixed(1);
     };
     
     decreaseBtn.onmouseenter = () => {
-        decreaseBtn.style.background = '#ff5252';
-        decreaseBtn.style.transform = 'scale(1.1)';
+        decreaseBtn.style.background = ZS.action.dangerHover;
     };
     decreaseBtn.onmouseleave = () => {
-        decreaseBtn.style.background = '#ff6b6b';
-        decreaseBtn.style.transform = 'scale(1)';
+        decreaseBtn.style.background = ZS.action.danger;
     };
     
     increaseBtn.onmouseenter = () => {
-        increaseBtn.style.background = '#40c057';
-        increaseBtn.style.transform = 'scale(1.1)';
+        increaseBtn.style.background = ZS.action.successHover;
     };
     increaseBtn.onmouseleave = () => {
-        increaseBtn.style.background = '#51cf66';
-        increaseBtn.style.transform = 'scale(1)';
+        increaseBtn.style.background = ZS.action.success;
     };
     
     const adjustWeight = (delta) => {
@@ -10144,7 +10087,7 @@ function createWeightEditor(tag, updateWeightDisplay, updateWeightValueDisplay) 
         const input = document.createElement('input');
         input.type = 'text';
         input.value = selectedTags.get(tag) || 1.0;
-        input.style.cssText = 'width: 26px; font-size: 11px; padding: 0; border: none; background: transparent; color: #4a9eff; text-align: center; outline: none; font-weight: 500;';
+        input.style.cssText = `width: 28px; font-size: ${ZF.micro}; padding: 0; border: none; background: transparent; color: ${ZT.primaryLight}; text-align: center; outline: none; font-weight: 600;`;
         weightValueDisplay.replaceWith(input);
         input.focus();
         input.select();
@@ -10197,7 +10140,7 @@ function createSelectedTagElement(tag, weight) {
         const input = document.createElement('input');
         input.type = 'text';
         input.value = selectedTags.get(tag) || 1.0;
-        input.style.cssText = 'width: 40px; font-size: 10px; padding: 1px 2px; border: 1px solid #4a9eff; border-radius: 3px; background: #1e293b; color: #fff; text-align: center; outline: none;';
+        input.style.cssText = `width: 42px; font-size: ${ZF.micro}; padding: 1px 2px; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.textBright}; text-align: center; outline: none;`;
         weightDisplay.replaceWith(input);
         input.focus();
         input.select();
@@ -10221,8 +10164,8 @@ function createSelectedTagElement(tag, weight) {
     };
     
     const removeBtn = DOM.span(SELECTED_TAG_STYLES.removeBtn, '×');
-    removeBtn.onmouseenter = () => { removeBtn.style.backgroundColor = '#ff4444'; };
-    removeBtn.onmouseleave = () => { removeBtn.style.backgroundColor = '#3b7ddd'; };
+    removeBtn.onmouseenter = () => { removeBtn.style.backgroundColor = ZS.action.dangerHover; };
+    removeBtn.onmouseleave = () => { removeBtn.style.backgroundColor = ZS.action.primary; };
     removeBtn.onclick = (e) => {
         e.stopPropagation();
         removeSelectedTag(tag);
@@ -10293,8 +10236,7 @@ function removeSelectedTag(tag) {
     const tagElements = tagSelectorDialog.tagContent.querySelectorAll('span');
     tagElements.forEach(element => {
         if (element.textContent === tag) {
-            element.style.backgroundColor = '#444';
-            element.style.color = '#ccc';
+            applyTagChipState(element, 'idle');
         }
     });
 
@@ -10359,8 +10301,7 @@ function clearSelectedTags() {
     if (tagSelectorDialog && tagSelectorDialog.tagContent) {
         const tagElements = tagSelectorDialog.tagContent.querySelectorAll('span[data-value]');
         tagElements.forEach(element => {
-            element.style.backgroundColor = '#444';
-            element.style.color = '#ccc';
+            applyTagChipState(element, 'idle');
         });
     }
 
@@ -10381,13 +10322,7 @@ function restoreSelectedTags() {
         const tagElements = tagSelectorDialog.tagContent.querySelectorAll('span[data-value]');
         tagElements.forEach(element => {
             const tagValue = element.getAttribute('data-value');
-            if (tagValue && selectedTags.has(tagValue)) {
-                element.style.backgroundColor = '#22c55e';
-                element.style.color = '#fff';
-            } else {
-                element.style.backgroundColor = '#444';
-                element.style.color = '#ccc';
-            }
+            tagValue && selectedTags.has(tagValue) ? applyTagChipState(element, 'selected') : applyTagChipState(element, 'idle');
         });
     }
 
@@ -10524,38 +10459,27 @@ function showSearchResults(results, q) {
     const container = tagSelectorDialog.tagContent;
     container.innerHTML = '';
 
-    const infoBar = DOM.div(`margin: 6px 4px 12px 4px; padding: 8px 12px; border-radius: 8px; background: rgba(59,130,246,0.12); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); font-size: 12px;`);
+    const infoBar = DOM.div(`margin: 0 0 12px 0; padding: 8px 12px; border-radius: ${ZR.sm}; background: ${ZT.glassSoft}; color: ${ZT.primaryLight}; border: 1px solid ${ZT.border}; font-size: ${ZF.micro}; font-weight: 600;`);
     infoBar.textContent = `搜索 “${q}” ，共 ${results.length} 个结果`;
     container.appendChild(infoBar);
 
     results.forEach(tagObj => {
-        const tagElement = document.createElement('span');
-        tagElement.style.cssText = `display: inline-block; padding: 6px 12px; margin: 4px; background: #444; color: #ccc; border-radius: 16px; cursor: pointer; transition: all 0.2s; font-size: 14px; position: relative; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`;
+        const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
+        tagElement.style.margin = '4px';
 
         const translatedDisplay = $tag(tagObj.display, tagObj.value);
         const displayText = translatedDisplay.length > 13 ? translatedDisplay.substring(0, 13) + '...' : translatedDisplay;
         tagElement.textContent = displayText;
-        tagElement.dataset.value = tagObj.value;
-        tagElement.dataset.originalDisplay = tagObj.display;
-        if (isTagSelected(tagObj.value)) {
-            tagElement.style.backgroundColor = '#22c55e';
-            tagElement.style.color = '#fff';
-        }
+
         let tooltip = null;
-        const createCustomTooltip = () => {
-            const tooltip = document.createElement('div');
-            tooltip.style.cssText = `position: absolute; background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; z-index: 10000; border: 1px solid #3b82f6; box-shadow: 0 4px 12px rgba(59,130,246,0.3); pointer-events: none; opacity: 0; transition: opacity 0.2s ease; transform: translateY(-100%) translateY(-8px); max-width: 320px; word-wrap: break-word; line-height: 1.4;`;
+        const createSearchTooltip = () => {
             const pathStr = (tagObj.path || []).join(' > ');
-            tooltip.textContent = `${tagObj.value}${pathStr ? `\n路径: ${pathStr}` : ''}`;
-            return tooltip;
+            return createTooltip(`${tagObj.value}${pathStr ? `\n路径: ${pathStr}` : ''}`);
         };
         tagElement.onmouseenter = () => {
-            if (!isTagSelected(tagObj.value)) {
-                tagElement.style.backgroundColor = 'rgb(49, 84, 136)';
-                tagElement.style.color = '#fff';
-            }
+            applyTagChipState(tagElement, isTagSelected(tagObj.value) ? 'selectedHover' : 'hover');
             if (tooltip && tooltip.parentNode) tooltip.parentNode.removeChild(tooltip);
-            tooltip = createCustomTooltip();
+            tooltip = createSearchTooltip();
             document.body.appendChild(tooltip);
             const rect = tagElement.getBoundingClientRect();
             tooltip.style.left = rect.left + (rect.width / 2) - (tooltip.offsetWidth / 2) + 'px';
@@ -10563,14 +10487,7 @@ function showSearchResults(results, q) {
             setTimeout(() => { if (tooltip) tooltip.style.opacity = '1'; }, 10);
         };
         tagElement.onmouseleave = () => {
-            const currentlySelected = isTagSelected(tagObj.value);
-            if (!currentlySelected) {
-                tagElement.style.backgroundColor = '#444';
-                tagElement.style.color = '#ccc';
-            } else {
-                tagElement.style.backgroundColor = '#22c55e';
-                tagElement.style.color = '#fff';
-            }
+            applyTagChipState(tagElement, isTagSelected(tagObj.value) ? 'selected' : 'idle');
             if (tooltip) {
                 tooltip.style.opacity = '0';
                 setTimeout(() => { if (tooltip && tooltip.parentNode) tooltip.parentNode.removeChild(tooltip); tooltip = null; }, 200);
@@ -11164,66 +11081,78 @@ window.openRandomGeneratorDialog = openRandomGeneratorDialog;
 window.generateRandomCombination = generateRandomCombination;
 
 function showSaveToCustomDialog(prompt) {
-    const overlay = DOM.div(`position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 10000; display: flex; align-items: center; justify-content: center;`);
-    const dialog = DOM.div(`background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 1px solid rgba(59,130,246,0.4); border-radius: 12px; padding: 24px; width: 400px; max-width: 90%; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);`);
+    const overlay = DOM.div(`position: fixed; inset: 0; background: ${ZT.overlay}; z-index: 10000; display: flex; align-items: center; justify-content: center; backdrop-filter: ${ZS.blur.control};`);
+    const dialog = DOM.div(`background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 20px; width: 400px; max-width: 90%; box-shadow: ${ZS.shadow.panel};`);
 
-    const title = DOM.div(`color: #60a5fa; font-size: 18px; font-weight: 600; margin-bottom: 16px;`);
+    const title = DOM.div(`color: ${ZT.textBright}; font-size: ${ZF.title}; font-weight: 600; margin-bottom: 14px;`);
     title.textContent = $t('saveToCustomTitle');
 
-    const nameLabel = DOM.div(`color: #cbd5e1; font-size: 13px; font-weight: 500; margin-bottom: 8px;`);
+    const nameLabel = DOM.div(`color: ${ZT.textLabel}; font-size: ${ZF.label}; font-weight: 600; margin-bottom: 6px;`);
     nameLabel.textContent = $t('tagNameLabel');
 
     const nameInput = document.createElement('input');
     nameInput.type = 'text';
     nameInput.placeholder = $t('tagNameInputPlaceholder');
-    nameInput.style.cssText = `width: 100%; padding: 10px 12px; border: 1px solid rgba(148,163,184,0.25); border-radius: 6px; background: rgba(15,23,42,0.8); color: #e2e8f0; font-size: 14px; box-sizing: border-box; margin-bottom: 16px; outline: none; transition: all 0.2s;`;
+    nameInput.style.cssText = `width: 100%; padding: 0 10px; height: 26px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-family: ${ZS.font}; font-size: ${ZF.label}; box-sizing: border-box; margin-bottom: 14px; outline: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing};`;
     nameInput.onfocus = () => {
-        nameInput.style.borderColor = '#60a5fa';
-        nameInput.style.boxShadow = '0 0 0 2px rgba(96,165,250,0.15)';
+        nameInput.style.borderColor = ZT.primary;
+        nameInput.style.boxShadow = 'none';
+        nameInput.style.outline = `2px solid ${ZT.primaryLight}`;
+        nameInput.style.outlineOffset = '0px';
+        nameInput.style.background = ZT.glassSoft;
     };
     nameInput.onblur = () => {
-        nameInput.style.borderColor = 'rgba(148,163,184,0.25)';
+        nameInput.style.borderColor = ZT.border;
         nameInput.style.boxShadow = 'none';
+        nameInput.style.outline = 'none';
+        nameInput.style.background = ZT.glassSunken;
     };
 
-    const contentLabel = DOM.div(`color: #cbd5e1; font-size: 13px; font-weight: 500; margin-bottom: 8px;`);
+    const contentLabel = DOM.div(`color: ${ZT.textLabel}; font-size: ${ZF.label}; font-weight: 600; margin-bottom: 6px;`);
     contentLabel.textContent = $t('tagContentLabel');
 
     const contentTextarea = document.createElement('textarea');
     contentTextarea.value = prompt;
-    contentTextarea.style.cssText = `width: 100%; height: 120px; padding: 10px 12px; border: 1px solid rgba(148,163,184,0.25); border-radius: 6px; background: rgba(15,23,42,0.8); color: #e2e8f0; font-size: 14px; box-sizing: border-box; resize: vertical; outline: none; transition: all 0.2s;`;
+    contentTextarea.style.cssText = `width: 100%; height: 120px; padding: 9px 10px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; line-height: ${ZF.lhBase}; font-family: ${ZS.font}; box-sizing: border-box; resize: vertical; outline: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing};`;
     contentTextarea.onfocus = () => {
-        contentTextarea.style.borderColor = '#60a5fa';
-        contentTextarea.style.boxShadow = '0 0 0 2px rgba(96,165,250,0.15)';
+        contentTextarea.style.borderColor = ZT.primary;
+        contentTextarea.style.boxShadow = 'none';
+        contentTextarea.style.outline = `2px solid ${ZT.primaryLight}`;
+        contentTextarea.style.outlineOffset = '0px';
+        contentTextarea.style.background = ZT.glassSoft;
     };
     contentTextarea.onblur = () => {
-        contentTextarea.style.borderColor = 'rgba(148,163,184,0.25)';
+        contentTextarea.style.borderColor = ZT.border;
         contentTextarea.style.boxShadow = 'none';
+        contentTextarea.style.outline = 'none';
+        contentTextarea.style.background = ZT.glassSunken;
     };
 
     const buttonContainer = DOM.div(`display: flex; gap: 12px; justify-content: center; margin-top: 20px;`);
 
-    const cancelBtn = DOM.btn(`padding: 10px 24px; border: 1px solid rgba(148,163,184,0.4); border-radius: 8px; background: transparent; color: #94a3b8; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;`, '取消');
+    const cancelBtn = DOM.btn(`padding: 0 20px; height: 30px; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.md}; background: transparent; color: ${ZT.textDim}; font-size: ${ZF.label}; font-weight: 600; font-family: ${ZS.font}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing};`, $t('cancel'));
     cancelBtn.onmouseenter = () => {
-        cancelBtn.style.background = 'rgba(148,163,184,0.1)';
-        cancelBtn.style.color = '#e2e8f0';
+        cancelBtn.style.background = ZT.glassHover;
+        cancelBtn.style.color = ZT.textBright;
     };
     cancelBtn.onmouseleave = () => {
         cancelBtn.style.background = 'transparent';
-        cancelBtn.style.color = '#94a3b8';
+        cancelBtn.style.color = ZT.textDim;
     };
     cancelBtn.onclick = () => {
         overlay.remove();
     };
 
-    const saveBtn = DOM.btn(`padding: 10px 24px; border: none; border-radius: 8px; background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); color: #ffffff; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;`, $t('save'));
+    const saveBtn = DOM.btn(`padding: 0 20px; height: 30px; border: 1px solid ${ZS.action.success}; border-radius: ${ZR.md}; background: ${ZS.action.success}; color: #fff; font-size: ${ZF.label}; font-weight: 600; font-family: ${ZS.font}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`, $t('save'));
     saveBtn.onmouseenter = () => {
-        saveBtn.style.boxShadow = '0 4px 12px rgba(34,197,94,0.4)';
-        saveBtn.style.transform = 'translateY(-1px)';
+        saveBtn.style.background = ZS.action.successHover;
+        saveBtn.style.borderColor = ZS.action.successHover;
+        saveBtn.style.boxShadow = ZS.shadow.control;
     };
     saveBtn.onmouseleave = () => {
+        saveBtn.style.background = ZS.action.success;
+        saveBtn.style.borderColor = ZS.action.success;
         saveBtn.style.boxShadow = 'none';
-        saveBtn.style.transform = 'none';
     };
     saveBtn.onclick = async () => {
         const name = nameInput.value.trim();
@@ -11268,7 +11197,7 @@ function showSaveToCustomDialog(prompt) {
     dialog.appendChild(nameLabel);
     dialog.appendChild(nameInput);
     
-    const categoryLabel2 = DOM.div(`color: #cbd5e1; font-size: 13px; font-weight: 500; margin-bottom: 8px;`);
+    const categoryLabel2 = DOM.div(`color: ${ZT.textLabel}; font-size: ${ZF.label}; font-weight: 600; margin-bottom: 6px;`);
     categoryLabel2.textContent = $t('tagCategory');
     
     const categorySelect2 = createCustomDropdown(
