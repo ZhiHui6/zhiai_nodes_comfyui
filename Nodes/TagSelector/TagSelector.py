@@ -13,14 +13,14 @@ _http_session = None
 
 # 成人内容分类：开启成人色情开关时，随机标签会从这些分类中额外抽取
 ADULT_CATEGORY_SETTINGS = {
-    "涩影湿.性暗示": {"enabled": True, "weight": 2, "count": 1},
-    "涩影湿.性行为.性行为类型": {"enabled": True, "weight": 3, "count": 2},
-    "涩影湿.性行为.身体部位": {"enabled": True, "weight": 2, "count": 1},
-    "涩影湿.性行为.道具与玩具": {"enabled": True, "weight": 1, "count": 1},
-    "涩影湿.性行为.束缚与调教": {"enabled": True, "weight": 1, "count": 1},
-    "涩影湿.性行为.特殊癖好与情境": {"enabled": True, "weight": 1, "count": 1},
-    "涩影湿.性行为.视觉风格与特定元素": {"enabled": True, "weight": 1, "count": 1},
-    "涩影湿.性行为.欲望表情": {"enabled": True, "weight": 2, "count": 1},
+    "涩影湿.涩暗示": {"enabled": True, "weight": 2, "count": 1},
+    "涩影湿.涩行为.行为类型": {"enabled": True, "weight": 3, "count": 2},
+    "涩影湿.涩行为.身体部位": {"enabled": True, "weight": 2, "count": 1},
+    "涩影湿.涩行为.道具与玩具": {"enabled": True, "weight": 1, "count": 1},
+    "涩影湿.涩行为.束缚与调教": {"enabled": True, "weight": 1, "count": 1},
+    "涩影湿.涩行为.特殊癖好与情境": {"enabled": True, "weight": 1, "count": 1},
+    "涩影湿.涩行为.视觉风格与特定元素": {"enabled": True, "weight": 1, "count": 1},
+    "涩影湿.涩行为.欲望表情": {"enabled": True, "weight": 2, "count": 1},
 }
 
 
@@ -190,7 +190,7 @@ class TagSelector:
             for path, weight, _count in self._iter_random_category_entries(
                 random_settings
             ):
-                if not path.startswith("灵感套装."):
+                if not path.startswith("灵感发现."):
                     continue
                 values = [
                     value
@@ -397,7 +397,7 @@ class TagSelector:
             parts = path.split(".")
             if any(part in excluded for part in parts):
                 return False
-            if not include_nsfw and ("涩影湿" in path or "NSFW" in path or "成人题材" in path):
+            if not include_nsfw and ("涩影湿" in path or "NSFW" in path or "涩境" in path):
                 return False
             return True
 

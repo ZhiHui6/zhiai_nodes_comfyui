@@ -1277,14 +1277,14 @@ function $tcReverse(englishCategoryName) {
 }
 
 const ADULT_CATEGORY_SETTINGS = {
-    '涩影湿.性暗示': { enabled: true, weight: 2, count: 1 },
-    '涩影湿.性行为.性行为类型': { enabled: true, weight: 3, count: 2 },
-    '涩影湿.性行为.身体部位': { enabled: true, weight: 2, count: 1 },
-    '涩影湿.性行为.道具与玩具': { enabled: true, weight: 1, count: 1 },
-    '涩影湿.性行为.束缚与调教': { enabled: true, weight: 1, count: 1 },
-    '涩影湿.性行为.特殊癖好与情境': { enabled: true, weight: 1, count: 1 },
-    '涩影湿.性行为.视觉风格与特定元素': { enabled: true, weight: 1, count: 1 },
-    '涩影湿.性行为.欲望表情': { enabled: true, weight: 2, count: 1 }
+    '涩影湿.涩暗示': { enabled: true, weight: 2, count: 1 },
+    '涩影湿.涩行为.行为类型': { enabled: true, weight: 3, count: 2 },
+    '涩影湿.涩行为.身体部位': { enabled: true, weight: 2, count: 1 },
+    '涩影湿.涩行为.道具与玩具': { enabled: true, weight: 1, count: 1 },
+    '涩影湿.涩行为.束缚与调教': { enabled: true, weight: 1, count: 1 },
+    '涩影湿.涩行为.特殊癖好与情境': { enabled: true, weight: 1, count: 1 },
+    '涩影湿.涩行为.视觉风格与特定元素': { enabled: true, weight: 1, count: 1 },
+    '涩影湿.涩行为.欲望表情': { enabled: true, weight: 2, count: 1 }
 };
 
 function normalizeAdultCategories(settings, overrides) {
@@ -2700,7 +2700,6 @@ async function loadRandomSettings() {
                 randomSettings = { ...randomSettings, ...data };
                 normalizeLimitMode(randomSettings);
                 normalizeAdultCategories(randomSettings);
-                ensureInspirationRandomCategories();
                 log('Random settings loaded:', randomSettings);
             }
         }
@@ -2751,7 +2750,7 @@ function isRandomCategoryActive(setting) {
     return weight > 0 && count > 0;
 }
 
-const INSPIRATION_ADULT_PATH = '灵感套装.成人题材';
+const INSPIRATION_ADULT_PATH = '灵感发现.涩境';
 
 function isInspirationAdultPath(path) {
     return path === INSPIRATION_ADULT_PATH;
@@ -2760,19 +2759,6 @@ function isInspirationAdultPath(path) {
 function isInspirationAdultBlocked(path) {
     if (!isInspirationAdultPath(path)) return false;
     return !adultContentEnabled || randomSettings.includeNSFW !== true;
-}
-
-function ensureInspirationRandomCategories() {
-    if (!randomSettings || typeof randomSettings !== 'object') return;
-    if (!randomSettings.categories) randomSettings.categories = {};
-    const inspiration = tagsData?.['灵感套装'] || window.tagsData?.['灵感套装'];
-    const names = inspiration ? Object.keys(inspiration) : ['智爱精选', 'KOOK精选', '成人题材'];
-    names.forEach(name => {
-        const path = `灵感套装.${name}`;
-        if (!randomSettings.categories[path]) {
-            randomSettings.categories[path] = { enabled: false, weight: 1, count: 1 };
-        }
-    });
 }
 
 function generateRandomCombination() {
@@ -2784,7 +2770,7 @@ function generateRandomCombination() {
     let generatedTags = [];
     const usedTags = new Set();
 
-    const enabledCategories = Object.keys(randomSettings.categories).filter(
+    let enabledCategories = Object.keys(randomSettings.categories).filter(
         categoryPath => randomSettings.categories[categoryPath].enabled
     );
 
@@ -2795,6 +2781,8 @@ function generateRandomCombination() {
             )
         );
     }
+
+    enabledCategories = enabledCategories.filter(path => !path.startsWith('灵感发现.'));
 
     if (enabledCategories.length === 0) {
         alert($t('noCategoriesEnabled'));
@@ -2950,6 +2938,7 @@ function getTagsFromEnabledCategories() {
 
     const paths = Object.keys(randomSettings.categories || {})
         .filter(path => isRandomCategoryActive(randomSettings.categories[path]))
+        .filter(path => !path.startsWith('灵感发现.'))
         .filter(path => !isInspirationAdultBlocked(path));
     if (randomSettings.includeNSFW && adultContentEnabled) {
         paths.push(
@@ -3422,15 +3411,15 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
 
     const rightPanel = DOM.div(`flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden;`);
 
-    const subCategoryTabs = DOM.div(`background: #3b82f60a; display: flex; flex-wrap: wrap; overflow: visible; min-height: 40px; border-bottom: 1px solid ${ZT.border};`);
+    const subCategoryTabs = DOM.div(`background: #0F1D31; display: flex; flex-wrap: wrap; overflow: visible; min-height: 40px; border-bottom: 1px solid ${ZT.border};`);
 
-    const subSubCategoryTabs = DOM.div(`background: rgba(59, 130, 246, 0.15); display: none; flex-wrap: wrap; overflow: visible; min-height: 36px; border-bottom: 1px solid ${ZT.border};`);
+    const subSubCategoryTabs = DOM.div(`background: #14283F; display: none; flex-wrap: wrap; overflow: visible; min-height: 36px; border-bottom: 1px solid ${ZT.border};`);
 
-    const subSubSubCategoryTabs = DOM.div(`background: rgba(59, 130, 246, 0.30); display: none; flex-wrap: wrap; overflow: visible; min-height: 32px; border-bottom: 1px solid ${ZT.border};`);
+    const subSubSubCategoryTabs = DOM.div(`background: #1A3352; display: none; flex-wrap: wrap; overflow: visible; min-height: 32px; border-bottom: 1px solid ${ZT.border};`);
 
     const tagContent = DOM.div(`flex: 1; padding: 12px; overflow-y: auto; background: ${ZT.surface};`);
 
-    const footer = DOM.div(`background: ${ZT.glassSunken}; border-top: 1px solid ${ZT.border}; padding: 0 16px; display: flex; justify-content: flex-start; align-items: center; border-radius: 0 0 ${ZR.lg} ${ZR.lg}; column-gap: 8px; min-height: 56px; height: 56px; flex-shrink: 0; position: relative;`);
+    const footer = DOM.div(`background: linear-gradient(0deg, rgba(59, 130, 246, 0.26), rgba(59, 130, 246, 0.12) 100%); border-top: 1px solid ${ZT.border}; padding: 0 16px; display: flex; justify-content: flex-start; align-items: center; border-radius: 0 0 ${ZR.lg} ${ZR.lg}; column-gap: 8px; min-height: 56px; height: 56px; flex-shrink: 0; position: relative;`);
 
     const customTagsSection = document.createElement('div');
     customTagsSection.className = 'custom-tags-section';
@@ -3866,7 +3855,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
 
     const rightButtonsSection = DOM.div(`display: flex; align-items: center; gap: 12px; margin-left: 20px; margin-right: 8px; flex-shrink: 0;`);
 
-    const clearButtonContainer = DOM.div(`display: flex; align-items: center; position: absolute; left: 50%;  top: 50%; transform: translate(-50%, -50%);  margin-left: 0; z-index: 10; gap: 12px;`);
+    const clearButtonContainer = DOM.div(`display: flex; align-items: center; margin-left: auto; z-index: 10; gap: 12px;`);
 
     const quickRandomBtn = document.createElement('button');
     quickRandomBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('quickRandom')}</span>`;
@@ -3879,7 +3868,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
 
     const restoreBtn = document.createElement('button');
     restoreBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('restoreSelection')}</span>`;
-    applyFooterButtonStyle(restoreBtn, ZS.action.success, ZS.action.successHover);
+    applyFooterButtonStyle(restoreBtn, ZS.action.primary, ZS.action.primaryHover);
     restoreBtn.onclick = () => {
         restoreSelectedTags();
     };
@@ -3939,7 +3928,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     clearButtonContainer.appendChild(clearBtn);
     clearButtonContainer.appendChild(characterFetchBtn);
     clearButtonContainer.appendChild(characterAddBtn);
-    const tagCountBar = DOM.div(`margin-left: auto; display: none; align-items: center; gap: 7px; padding: 4px 10px; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-size: ${ZF.micro}; font-weight: 600; line-height: 1.5; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.01em;`);
+    const tagCountBar = DOM.div(`display: none; align-items: center; gap: 7px; padding: 4px 10px; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-size: ${ZF.micro}; font-weight: 600; line-height: 1.5; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.01em;`);
 
     const tagCountPageEl = document.createElement('span');
 
@@ -3954,9 +3943,63 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     tagCountBar.appendChild(tagCountSepEl);
     tagCountBar.appendChild(tagCountTotalEl);
 
+    const pagerBar = DOM.div(`display: none; align-items: center; gap: 4px; flex-shrink: 0; position: relative;`);
+
+    const pagerButtonStyle = `box-sizing: border-box; height: 26px; min-width: 26px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 600; line-height: 1; cursor: pointer; user-select: none; outline: none; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing};`;
+
+    const pagerFirstBtn = document.createElement('button');
+    pagerFirstBtn.type = 'button';
+    pagerFirstBtn.textContent = '«';
+    pagerFirstBtn.title = $t('pagerFirst');
+    pagerFirstBtn.style.cssText = pagerButtonStyle;
+
+    const pagerPrevBtn = document.createElement('button');
+    pagerPrevBtn.type = 'button';
+    pagerPrevBtn.textContent = '‹';
+    pagerPrevBtn.title = $t('pagerPrev');
+    pagerPrevBtn.style.cssText = pagerButtonStyle;
+
+    const pagerNums = DOM.div(`display: flex; align-items: center; gap: 4px;`);
+
+    const pagerNextBtn = document.createElement('button');
+    pagerNextBtn.type = 'button';
+    pagerNextBtn.textContent = '›';
+    pagerNextBtn.title = $t('pagerNext');
+    pagerNextBtn.style.cssText = pagerButtonStyle;
+
+    const pagerLastBtn = document.createElement('button');
+    pagerLastBtn.type = 'button';
+    pagerLastBtn.textContent = '»';
+    pagerLastBtn.title = $t('pagerLast');
+    pagerLastBtn.style.cssText = pagerButtonStyle;
+
+    [pagerFirstBtn, pagerPrevBtn, pagerNextBtn, pagerLastBtn].forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+            if (btn.disabled) return;
+            btn.style.background = ZT.glassHover;
+            btn.style.borderColor = ZT.borderHi;
+            btn.style.color = ZT.textBright;
+        });
+        btn.addEventListener('mouseleave', () => {
+            btn.style.background = ZT.glassSoft;
+            btn.style.borderColor = ZT.border;
+            btn.style.color = ZT.textDim;
+        });
+    });
+
+    pagerBar.appendChild(pagerFirstBtn);
+    pagerBar.appendChild(pagerPrevBtn);
+    pagerBar.appendChild(pagerNums);
+    pagerBar.appendChild(pagerNextBtn);
+    pagerBar.appendChild(pagerLastBtn);
+
+    const footerRightSection = DOM.div(`position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; flex-shrink: 0; z-index: 11;`);
+    footerRightSection.appendChild(tagCountBar);
+    footerRightSection.appendChild(pagerBar);
+
     footer.appendChild(rightButtonsSection);
     footer.appendChild(clearButtonContainer);
-    footer.appendChild(tagCountBar);
+    footer.appendChild(footerRightSection);
     rightPanel.appendChild(selectedOverview);
     rightPanel.appendChild(subCategoryTabs);
     rightPanel.appendChild(subSubCategoryTabs);
@@ -3993,6 +4036,12 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     tagSelectorDialog.tagCountPageEl = tagCountPageEl;
     tagSelectorDialog.tagCountSepEl = tagCountSepEl;
     tagSelectorDialog.tagCountTotalEl = tagCountTotalEl;
+    tagSelectorDialog.pagerBar = pagerBar;
+    tagSelectorDialog.pagerFirstBtn = pagerFirstBtn;
+    tagSelectorDialog.pagerPrevBtn = pagerPrevBtn;
+    tagSelectorDialog.pagerNums = pagerNums;
+    tagSelectorDialog.pagerNextBtn = pagerNextBtn;
+    tagSelectorDialog.pagerLastBtn = pagerLastBtn;
     tagSelectorDialog.searchInput = searchInput;
     tagSelectorDialog.searchScope = searchScope;
     tagSelectorDialog.searchContainer = searchContainer;
@@ -4709,11 +4758,11 @@ async function showInspirationSelector(anchorEl, tagEditWidget) {
         return;
     }
 
-    const inspirationCategories = tagsData['灵感套装'] || {};
+    const inspirationCategories = tagsData['灵感发现'] || {};
     let categoryNames = Object.keys(inspirationCategories);
     
     if (!adultContentEnabled) {
-        categoryNames = categoryNames.filter(cat => cat !== '成人题材');
+        categoryNames = categoryNames.filter(cat => cat !== '涩境');
     }
     
     const inspirationSets = [];
@@ -6197,7 +6246,7 @@ function initializeCategoryList() {
         allCategories = allCategories.filter(cat => cat !== '涩影湿' && cat !== '角色提取器');
     }
     
-    const customOrder = ['常规标签', '艺术题材', '人物类', '动物生物', '场景类', '涩影湿', '随机标签', '灵感套装', '角色提取器', '自定义'];
+    const customOrder = ['常规标签', '艺术题材', '人物类', '动物生物', '场景类', '涩影湿', '随机标签', '灵感发现', '角色提取器', '自定义'];
     allCategories.sort((a, b) => {
         const aIndex = customOrder.indexOf(a);
         const bIndex = customOrder.indexOf(b);
@@ -6259,7 +6308,7 @@ function initializeCategoryList() {
 
     categoriesContainer.appendChild(scrollContainer);
 
-    const settingsBtn = DOM.div(`margin: 0 8px 0 0; height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; cursor: pointer; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; padding: 0 10px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`);
+    const settingsBtn = DOM.div(`margin: 0 8px 0 0; height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; cursor: pointer; background: #1A3558; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; padding: 0 10px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`);
     settingsBtn.id = 'zhiai-category-settings-btn';
 
     const settingsBtnIcon = document.createElement('span');
@@ -6273,12 +6322,12 @@ function initializeCategoryList() {
     settingsBtn.appendChild(settingsBtnText);
 
     settingsBtn.onmouseenter = () => {
-        settingsBtn.style.background = ZT.glassHover;
+        settingsBtn.style.background = '#264A78';
         settingsBtn.style.borderColor = ZT.borderHi;
         settingsBtnText.style.color = ZT.textBright;
     };
     settingsBtn.onmouseleave = () => {
-        settingsBtn.style.background = ZT.glassSoft;
+        settingsBtn.style.background = '#1A3558';
         settingsBtn.style.borderColor = ZT.border;
         settingsBtnText.style.color = ZT.textDim;
     };
@@ -6377,7 +6426,7 @@ function restoreSubCategories(category, savedState) {
         tagSelectorDialog.subSubSubCategoryTabs.innerHTML = '';
     }
 
-    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感套装', '涩影湿'];
+    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感发现', '涩影湿'];
     if (tagSelectorDialog.clearButtonContainer) {
         if (categoriesToShowClearButton.includes(category)) {
             tagSelectorDialog.clearButtonContainer.style.display = 'flex';
@@ -6409,612 +6458,13 @@ function restoreSubCategories(category, savedState) {
     if (category === '自定义' && !subCategoryKeys.includes('标签管理')) {
         subCategoryKeys = [...subCategoryKeys, '标签管理'];
     }
-    if (category === '灵感套装' && !adultContentEnabled) {
-        subCategoryKeys = subCategoryKeys.filter(cat => cat !== '成人题材');
+    if (category === '灵感发现' && !adultContentEnabled) {
+        subCategoryKeys = subCategoryKeys.filter(cat => cat !== '涩境');
     }
 
     let targetSubCategoryTab = null;
 
     subCategoryKeys.forEach((subCategory, index) => {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
         const tab = document.createElement('div');
         applyCategoryTabStyle(tab, 1);
@@ -7096,7 +6546,7 @@ function showSubCategories(category) {
         tagSelectorDialog.subSubSubCategoryTabs.innerHTML = '';
     }
     
-    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感套装', '涩影湿'];
+    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感发现', '涩影湿'];
     if (tagSelectorDialog.clearButtonContainer) {
         if (categoriesToShowClearButton.includes(category)) {
             tagSelectorDialog.clearButtonContainer.style.display = 'flex';
@@ -7128,8 +6578,8 @@ function showSubCategories(category) {
     if (category === '自定义' && !subCategoryKeys.includes('标签管理')) {
         subCategoryKeys = [...subCategoryKeys, '标签管理'];
     }
-    if (category === '灵感套装' && !adultContentEnabled) {
-        subCategoryKeys = subCategoryKeys.filter(cat => cat !== '成人题材');
+    if (category === '灵感发现' && !adultContentEnabled) {
+        subCategoryKeys = subCategoryKeys.filter(cat => cat !== '涩境');
     }
     
     subCategoryKeys.forEach((subCategory, index) => {
@@ -7352,6 +6802,23 @@ function createTagElement(display, value, isSelected) {
     return tagElement;
 }
 
+function appendTooltipArrow(tooltip) {
+    const arrow = document.createElement('div');
+    arrow.style.cssText = `
+        position: absolute;
+        left: 50%;
+        bottom: -5px;
+        width: 8px;
+        height: 8px;
+        background: ${ZT.base};
+        border-right: 1px solid ${ZT.line};
+        border-bottom: 1px solid ${ZT.line};
+        transform: translateX(-50%) rotate(45deg);
+        pointer-events: none;
+    `;
+    tooltip.appendChild(arrow);
+}
+
 function createTooltip(text) {
     const tooltip = document.createElement('div');
 
@@ -7369,6 +6836,7 @@ function createTooltip(text) {
         lineHeight: ZF.lhBase
     });
     tooltip.textContent = text;
+    appendTooltipArrow(tooltip);
     return tooltip;
 }
 
@@ -7563,6 +7031,7 @@ function createCustomTagTooltip(tagValue, tagName, tagObj) {
     mainContainer.appendChild(previewContainer);
     mainContainer.appendChild(contentDiv);
     tooltip.appendChild(mainContainer);
+    appendTooltipArrow(tooltip);
   
     return tooltip;
 }
@@ -7601,6 +7070,211 @@ function formatTagCountText(template, count) {
     return template.replace('{count}', `<span style="color: ${ZT.primaryLight};">${count}</span>`);
 }
 
+const MAX_FIT_PROBE = 400;
+const DEFAULT_TAGS_PER_SCREEN = 60;
+
+let paginationViewKey = null;
+let paginationPage = 1;
+
+function hidePager() {
+    const dialog = tagSelectorDialog;
+    if (!dialog || !dialog.pagerBar) return;
+    dialog.pagerBar.style.display = 'none';
+}
+
+function getTagContentFitBox(container) {
+    const rect = container.getBoundingClientRect();
+    const style = getComputedStyle(container);
+    const paddingBottom = parseFloat(style.paddingBottom) || 0;
+    return { width: rect.width, height: rect.height, limit: rect.bottom - paddingBottom + 1 };
+}
+
+function countVisibleItems(container, headerCount, limit) {
+    const itemCount = container.children.length - headerCount;
+    let low = 0;
+    let high = itemCount;
+    while (low < high) {
+        const mid = (low + high + 1) >> 1;
+        const item = container.children[headerCount + mid - 1];
+        if (item.getBoundingClientRect().bottom <= limit) {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    return low;
+}
+
+function buildPagerLayout(viewKey, total, appendRange, measureRange, prepare, container, box) {
+    const layout = { key: viewKey, width: box.width, height: box.height, total, starts: [0] };
+    let cursor = 0;
+    let guard = 0;
+
+    if (box.height <= 0) {
+        while (cursor < total && guard < 100000) {
+            guard += 1;
+            cursor = Math.min(total, cursor + DEFAULT_TAGS_PER_SCREEN);
+            layout.starts.push(cursor);
+        }
+        return layout;
+    }
+
+    while (cursor < total && guard < 100000) {
+        guard += 1;
+        container.innerHTML = '';
+        if (typeof prepare === 'function') prepare(container);
+        const headerCount = container.children.length;
+
+        let appendedEnd = cursor;
+        let visible = 0;
+        const rangeRenderer = typeof measureRange === 'function' ? measureRange : appendRange;
+        do {
+            const nextEnd = Math.min(total, appendedEnd + MAX_FIT_PROBE);
+            rangeRenderer(appendedEnd, nextEnd, container);
+            appendedEnd = nextEnd;
+            visible = countVisibleItems(container, headerCount, box.limit);
+        } while (visible > 0 && visible >= appendedEnd - cursor && appendedEnd < total);
+
+        if (visible < 1) visible = 1;
+        cursor += visible;
+        layout.starts.push(cursor);
+    }
+    return layout;
+}
+
+function renderPaginatedTags(viewKey, total, appendRange, prepare, measureRange) {
+    const dialog = tagSelectorDialog;
+    if (!dialog || !dialog.tagContent) return null;
+
+    const container = dialog.tagContent;
+    const box = getTagContentFitBox(container);
+    let layout = dialog._pagerLayout;
+    const layoutChanged = !layout
+        || layout.key !== viewKey
+        || layout.total !== total
+        || Math.abs(layout.width - box.width) > 2
+        || Math.abs(layout.height - box.height) > 2;
+
+    if (layoutChanged) {
+        layout = buildPagerLayout(viewKey, total, appendRange, measureRange, prepare, container, box);
+        dialog._pagerLayout = layout;
+    }
+
+    const pageCount = Math.max(1, layout.starts.length - 1);
+    if (paginationViewKey !== viewKey) {
+        paginationViewKey = viewKey;
+        paginationPage = 1;
+    }
+    if (paginationPage > pageCount) paginationPage = pageCount;
+    if (paginationPage < 1) paginationPage = 1;
+
+    const start = layout.starts[paginationPage - 1] || 0;
+    const end = layout.starts[paginationPage] ?? total;
+
+    dialog._pagerPageCount = pageCount;
+
+    container.innerHTML = '';
+    if (typeof prepare === 'function') prepare(container);
+    if (end > start) {
+        appendRange(start, end, container);
+    }
+    return { page: paginationPage, pageCount, start, end };
+}
+
+function renderPager(viewKey, total, reload) {
+    const dialog = tagSelectorDialog;
+    if (!dialog || !dialog.pagerBar || !dialog.pagerNums) return;
+
+    const pageCount = dialog._pagerPageCount || 1;
+    if (pageCount <= 1) {
+        hidePager();
+        return;
+    }
+
+    const page = Math.max(1, Math.min(pageCount, paginationPage));
+
+    dialog.pagerBar.style.display = 'inline-flex';
+
+    const setEnabled = (btn, enabled) => {
+        btn.disabled = !enabled;
+        btn.style.opacity = enabled ? '1' : '0.4';
+        btn.style.cursor = enabled ? 'pointer' : 'default';
+    };
+    setEnabled(dialog.pagerFirstBtn, page > 1);
+    setEnabled(dialog.pagerPrevBtn, page > 1);
+    setEnabled(dialog.pagerNextBtn, page < pageCount);
+    setEnabled(dialog.pagerLastBtn, page < pageCount);
+
+    const applyPage = (target) => {
+        const next = Math.max(1, Math.min(pageCount, target));
+        if (next === paginationPage) return;
+        paginationPage = next;
+        reload();
+        if (dialog.tagContent) dialog.tagContent.scrollTop = 0;
+    };
+
+    dialog.pagerFirstBtn.onclick = () => applyPage(1);
+    dialog.pagerPrevBtn.onclick = () => applyPage(page - 1);
+    dialog.pagerNextBtn.onclick = () => applyPage(page + 1);
+    dialog.pagerLastBtn.onclick = () => applyPage(pageCount);
+
+    const numsBox = dialog.pagerNums;
+    numsBox.innerHTML = '';
+
+    const descTemplate = $t('pagerPageDesc');
+    const descParts = descTemplate.split('{page}');
+    const descPrefix = descParts[0] || '';
+    const descSuffix = (descParts[1] || '').replace('{total}', String(pageCount));
+
+    const textStyle = `color: ${ZT.textDim}; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 600; line-height: 1; white-space: nowrap; user-select: none;`;
+
+    const prefixEl = document.createElement('span');
+    prefixEl.textContent = descPrefix;
+    prefixEl.style.cssText = textStyle;
+
+    const suffixEl = document.createElement('span');
+    suffixEl.textContent = descSuffix;
+    suffixEl.style.cssText = textStyle;
+
+    const pageInput = document.createElement('input');
+    pageInput.type = 'text';
+    pageInput.inputMode = 'numeric';
+    pageInput.value = String(page);
+    pageInput.title = $t('pagerEditHint');
+    pageInput.style.cssText = `box-sizing: border-box; width: 44px; height: 26px; padding: 0 4px; background: ${ZT.glassSunken}; border: 1px solid ${ZS.action.primary}; border-radius: ${ZR.sm}; color: ${ZT.textBright}; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; outline: none;`;
+
+    const commitPage = () => {
+        const value = parseInt(pageInput.value, 10);
+        if (!Number.isFinite(value)) {
+            pageInput.value = String(page);
+            return;
+        }
+        const target = Math.max(1, Math.min(pageCount, value));
+        pageInput.value = String(target);
+        if (target !== page) {
+            applyPage(target);
+        }
+    };
+
+    pageInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            commitPage();
+            pageInput.blur();
+        } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            pageInput.value = String(page);
+            pageInput.blur();
+        }
+    });
+    pageInput.addEventListener('blur', commitPage);
+    pageInput.addEventListener('focus', () => pageInput.select());
+
+    numsBox.appendChild(prefixEl);
+    numsBox.appendChild(pageInput);
+    numsBox.appendChild(suffixEl);
+}
+
 function renderTagCountInfo(pageCount, totalCount) {
     const dialog = tagSelectorDialog;
     if (!dialog || !dialog.tagCountBar) return;
@@ -7633,6 +7307,7 @@ function hideTagCountInfo() {
     dialog._tagCountPage = null;
     dialog._tagCountTotal = null;
     dialog.tagCountBar.style.display = 'none';
+    hidePager();
 }
 
 function refreshTagCountInfo() {
@@ -7674,7 +7349,7 @@ function showTags(category, subCategory) {
         tagSelectorDialog.subSubSubCategoryTabs.style.display = 'none';
     }
     
-    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感套装', '涩影湿'];
+    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感发现', '涩影湿'];
     if (tagSelectorDialog.clearButtonContainer) {
         if (categoriesToShowClearButton.includes(category) || (category === '自定义' && subCategory === '我的标签')) {
             tagSelectorDialog.clearButtonContainer.style.display = 'flex';
@@ -7897,29 +7572,43 @@ function showTags(category, subCategory) {
         return;
     }
 
-    const fragment = document.createDocumentFragment();
-    const tagElements = [];
+    const viewKey = `tags:${category}|${subCategory}`;
+    const appendRange = (start, end, target) => {
+        const fragment = document.createDocumentFragment();
+        for (let i = start; i < end; i++) {
+            const [display, value, tagObj] = tagEntries[i];
+            const tagContainer = createTagContainer();
+            const isSelected = isTagSelected(value);
+            const tagElement = createTagElement(display, value, isSelected);
 
-    tagEntries.forEach(([display, value, tagObj]) => {
-        const tagContainer = createTagContainer();
-        const isSelected = isTagSelected(value);
-        const tagElement = createTagElement(display, value, isSelected);
+            tagElement.dataset.display = display;
+            tagElement.dataset.value = value;
+            tagElement.dataset.isCustom = isCustomCategory;
+            if (tagObj) {
+                tagElement.dataset.tagObj = JSON.stringify(tagObj);
+            }
 
-        tagElement.dataset.display = display;
-        tagElement.dataset.value = value;
-        tagElement.dataset.isCustom = isCustomCategory;
-        if (tagObj) {
-            tagElement.dataset.tagObj = JSON.stringify(tagObj);
+            tagContainer.appendChild(tagElement);
+            fragment.appendChild(tagContainer);
         }
+        target.appendChild(fragment);
+    };
 
-        tagContainer.appendChild(tagElement);
-        tagElements.push(tagContainer);
-        fragment.appendChild(tagContainer);
-    });
+    const measureRange = (start, end, target) => {
+        const fragment = document.createDocumentFragment();
+        for (let i = start; i < end; i++) {
+            const [display, value] = tagEntries[i];
+            const tagContainer = createTagContainer();
+            tagContainer.appendChild(createTagElement(display, value, isTagSelected(value)));
+            fragment.appendChild(tagContainer);
+        }
+        target.appendChild(fragment);
+    };
 
-    tagContent.appendChild(fragment);
+    renderPaginatedTags(viewKey, tagEntries.length, appendRange, null, measureRange);
 
     setupTagContentEventDelegation(tagContent, isCustomCategory);
+    renderPager(viewKey, tagEntries.length, () => showTags(category, subCategory));
 }
 
 let currentTooltip = null;
@@ -9617,7 +9306,7 @@ function showTagsFromSubSub(category, subCategory, subSubCategory) {
         tagSelectorDialog.subSubSubCategoryTabs.style.overflow = 'visible';
     }
     
-    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感套装', '涩影湿'];
+    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感发现', '涩影湿'];
     if (tagSelectorDialog.clearButtonContainer) {
         if (categoriesToShowClearButton.includes(category)) {
             tagSelectorDialog.clearButtonContainer.style.display = 'flex';
@@ -9642,7 +9331,10 @@ function showTagsFromSubSub(category, subCategory, subSubCategory) {
     }
     const tags = tagsData[category][subCategory][subSubCategory];
     renderTagCountInfo(countTagNode(tags), countTagNode(tagsData[category]));
-    tags.forEach(tagObj => {
+    const viewKey = `subsub:${category}|${subCategory}|${subSubCategory}`;
+    const appendRange = (start, end, target) => {
+        for (let i = start; i < end; i++) {
+            const tagObj = tags[i];
         const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
         tagElement.style.margin = '4px';
 
@@ -9679,8 +9371,24 @@ function showTagsFromSubSub(category, subCategory, subSubCategory) {
             toggleTag(tagObj.value, tagElement);
         };
 
-        tagContent.appendChild(tagElement);
-    });
+            target.appendChild(tagElement);
+        }
+    };
+
+    const measureRange = (start, end, target) => {
+        const fragment = document.createDocumentFragment();
+        for (let i = start; i < end; i++) {
+            const tagObj = tags[i];
+            const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
+            tagElement.style.margin = '4px';
+            fragment.appendChild(tagElement);
+        }
+        target.appendChild(fragment);
+    };
+
+    renderPaginatedTags(viewKey, tags.length, appendRange, null, measureRange);
+
+    renderPager(viewKey, tags.length, () => showTagsFromSubSub(category, subCategory, subSubCategory));
 }
 
 function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubCategory) {
@@ -9714,7 +9422,7 @@ function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubC
         tagSelectorDialog.subSubSubCategoryTabs.style.overflow = 'visible';
     }
     
-    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感套装', '涩影湿'];
+    const categoriesToShowClearButton = ['常规标签', '艺术题材', '人物类', '场景类', '动物生物', '灵感发现', '涩影湿'];
     if (tagSelectorDialog.clearButtonContainer) {
         if (categoriesToShowClearButton.includes(category)) {
             tagSelectorDialog.clearButtonContainer.style.display = 'flex';
@@ -9740,7 +9448,10 @@ function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubC
 
     const tags = tagsData[category][subCategory][subSubCategory][subSubSubCategory];
     renderTagCountInfo(countTagNode(tags), countTagNode(tagsData[category]));
-    tags.forEach(tagObj => {
+    const viewKey = `subsubsub:${category}|${subCategory}|${subSubCategory}|${subSubSubCategory}`;
+    const appendRange = (start, end, target) => {
+        for (let i = start; i < end; i++) {
+            const tagObj = tags[i];
         const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
         tagElement.style.margin = '4px';
 
@@ -9777,8 +9488,24 @@ function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubC
             toggleTag(tagObj.value, tagElement);
         };
 
-        tagContent.appendChild(tagElement);
-    });
+            target.appendChild(tagElement);
+        }
+    };
+
+    const measureRange = (start, end, target) => {
+        const fragment = document.createDocumentFragment();
+        for (let i = start; i < end; i++) {
+            const tagObj = tags[i];
+            const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
+            tagElement.style.margin = '4px';
+            fragment.appendChild(tagElement);
+        }
+        target.appendChild(fragment);
+    };
+
+    renderPaginatedTags(viewKey, tags.length, appendRange, null, measureRange);
+
+    renderPager(viewKey, tags.length, () => showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubCategory));
 }
 
 let selectedTags = new Map();
@@ -9928,7 +9655,7 @@ function updateCategoryRedDots() {
 }
 
 function toggleTag(tag, element) {
-    const isInspirationSuite = tagSelectorDialog && tagSelectorDialog.activeCategory === '灵感套装';
+    const isInspirationSuite = tagSelectorDialog && tagSelectorDialog.activeCategory === '灵感发现';
     
     if (selectedTags.has(tag)) {
         selectedTags.delete(tag);
@@ -10460,12 +10187,17 @@ function showSearchResults(results, q, scopePath = null) {
     container.innerHTML = '';
     hideTagCountInfo();
 
-    const infoBar = DOM.div(`margin: 0 0 12px 0; padding: 8px 12px; border-radius: ${ZR.sm}; background: ${ZT.glassSoft}; color: ${ZT.primaryLight}; border: 1px solid ${ZT.border}; font-size: ${ZF.micro}; font-weight: 600;`);
     const scopeSuffix = (scopePath && scopePath.length) ? `（本组：${scopePath.join(' > ')}）` : '';
-    infoBar.textContent = `搜索 “${q}” ，共 ${results.length} 个结果${scopeSuffix}`;
-    container.appendChild(infoBar);
+    const prepareSearchHeader = (target) => {
+        const infoBar = DOM.div(`margin: 0 0 12px 0; padding: 8px 12px; border-radius: ${ZR.sm}; background: ${ZT.glassSoft}; color: ${ZT.primaryLight}; border: 1px solid ${ZT.border}; font-size: ${ZF.micro}; font-weight: 600;`);
+        infoBar.textContent = `搜索 “${q}” ，共 ${results.length} 个结果${scopeSuffix}`;
+        target.appendChild(infoBar);
+    };
 
-    results.forEach(tagObj => {
+    const searchViewKey = `search:${q}|${(scopePath || []).join('|')}`;
+    const appendRange = (start, end, target) => {
+        for (let i = start; i < end; i++) {
+            const tagObj = results[i];
         const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
         tagElement.style.margin = '4px';
 
@@ -10495,9 +10227,27 @@ function showSearchResults(results, q, scopePath = null) {
                 setTimeout(() => { if (tooltip && tooltip.parentNode) tooltip.parentNode.removeChild(tooltip); tooltip = null; }, 200);
             }
         };
-        tagElement.onclick = () => toggleTag(tagObj.value, tagElement);
-        container.appendChild(tagElement);
-    });
+            tagElement.onclick = () => toggleTag(tagObj.value, tagElement);
+            target.appendChild(tagElement);
+        }
+    };
+
+    const measureRange = (start, end, target) => {
+        const fragment = document.createDocumentFragment();
+        for (let i = start; i < end; i++) {
+            const tagObj = results[i];
+            const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
+            tagElement.style.margin = '4px';
+            const translatedDisplay = $tag(tagObj.display, tagObj.value);
+            tagElement.textContent = translatedDisplay.length > 13 ? translatedDisplay.substring(0, 13) + '...' : translatedDisplay;
+            fragment.appendChild(tagElement);
+        }
+        target.appendChild(fragment);
+    };
+
+    renderPaginatedTags(searchViewKey, results.length, appendRange, prepareSearchHeader, measureRange);
+
+    renderPager(searchViewKey, results.length, () => showSearchResults(results, q, scopePath));
 }
 
 function disableMainUIInteraction() {
@@ -10820,7 +10570,6 @@ function applyPreset(presetName) {
     normalizeAdultCategories(randomSettings, keepAdultCategories);
     randomSettings.limitMode = 'fill';
     normalizeLimitMode(randomSettings);
-    ensureInspirationRandomCategories();
 
     saveRandomSettings();
     
@@ -10856,8 +10605,6 @@ function createCategoriesSection() {
     title.prepend(createTitleIconSvg('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'));
     section.appendChild(title);
 
-    ensureInspirationRandomCategories();
-
     const formulaGroups = {
         '常规标签': {
             title: $t('generalTags'),
@@ -10892,11 +10639,6 @@ function createCategoriesSection() {
         '动物生物': {
             title: $t('animals'),
             color: '#84cc16',
-            categories: []
-        },
-        '灵感套装': {
-            title: $t('inspirationSetsGroup'),
-            color: '#22d3ee',
             categories: []
         }
     };

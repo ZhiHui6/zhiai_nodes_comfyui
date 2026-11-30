@@ -236,7 +236,7 @@
   - <b>Disabled：</b>禁用随机功能
   - <b>Random Tags：</b>使用随机标签界面中配置的规则生成标签
   - <b>Character Extractor：</b>使用角色提取器功能获取标签
-  - <b>Inspiration Sets：</b>从随机标签界面已启用的灵感套装分类中按权重抽取 1 条完整提示词
+  - <b>Inspiration Sets：</b>从随机标签界面已启用的灵感发现分类中按权重抽取 1 条完整提示词
 - <b>expand_mode：</b>扩写模式选择（Disabled/Tag Style/Natural Language/Structured JSON）
 - <b>output_language：</b>扩写结果语言（Chinese/English）
 - <b>platform：</b>API平台选择（auto自动选择可用平台）

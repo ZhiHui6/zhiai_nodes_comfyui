@@ -12,10 +12,10 @@ export const i18n = {
         usageTitle: "使用说明",
         usage1: "点击「选择标签」按钮打开标签面板",
         usage2: "在面板中通过分类浏览或搜索选择标签",
-        usage3: "选择「随机逻辑」可启用随机标签、角色提取器或灵感套装自动生成标签",
+        usage3: "选择「随机逻辑」可启用随机标签、角色提取器或灵感发现自动生成标签",
         paramsTitle: "参数说明",
         paramTagEdit: "tag_edit: 手动编辑的标签文本，支持直接输入或粘贴",
-        paramRandomLogic: "random_logic: 随机逻辑选择（关闭/随机标签/角色提取器/灵感套装）",
+        paramRandomLogic: "random_logic: 随机逻辑选择（关闭/随机标签/角色提取器/灵感发现）",
         randomTitle: "随机标签配置",
         randomDesc: "在标签选择器面板中点击「随机生成」标签页进行配置：",
         random1: "启用/禁用各分类的随机选择",
@@ -59,8 +59,8 @@ export const i18n = {
         lock: "已锁定",
         unlock: "已解锁",
         settings: "设置",
-        adultContentSetting: "成人内容设置",
-        adultContentDesc: "开启后可访问涩影湿分类下的标签内容",
+        adultContentSetting: "涩涩内容设置",
+        adultContentDesc: "开启后可访问含有R18+标签内容的分组",
         adultContentEnabled: "已开启",
         adultContentDisabled: "已关闭",
         insertCustomTag: "插入自定义标签",
@@ -82,10 +82,16 @@ export const i18n = {
         showInsertBtnDesc: "在标题栏显示插入自定义标签按钮",
         showClearBtn: "清空输入按钮",
         showClearBtnDesc: "在标题栏显示清空/恢复输入按钮",
-        inspirationInserted: "灵感套装已插入",
-        insertInspirationSet: "插入灵感套装",
-        searchInspiration: "搜索灵感套装...",
-        noInspirationFound: "未找到匹配的灵感套装",
+        inspirationInserted: "灵感发现已插入",
+        insertInspirationSet: "插入灵感发现",
+        searchInspiration: "搜索灵感发现...",
+        noInspirationFound: "未找到匹配的灵感发现",
+        pagerPrev: "上一页",
+        pagerNext: "下一页",
+        pagerFirst: "首页",
+        pagerLast: "尾页",
+        pagerEditHint: "输入页码后回车跳转",
+        pagerPageDesc: "第 {page} 页 / 共 {total} 页",
         inspirationMasterpiece: "艺术杰作",
         inspirationAnime: "动漫风格",
         inspirationRealistic: "写实风格",
@@ -221,8 +227,8 @@ export const i18n = {
             <p style="margin: 0 0 6px 0;"><strong>目标数量：</strong>「不限制」不设目标；「自动补足」不足时补到目标区间、超出不裁剪；「固定数量」不足补足、超出随机裁剪。目标区间 1–50</p>
             <p style="margin: 0 0 6px 0;"><strong>成人内容：</strong>开关位于「随机方案预设」标题右侧；开启后「涩影湿」分类按下方权重与数量参与生成，关闭时这些参数禁用且不参与生成</p>
             <p style="margin: 0 0 6px 0;"><strong>参数建议：</strong>核心分类权重 2–3，辅助分类 1；画质/光影 1–2 个，服饰 2 个，其他分类 1 个</p>
-            <p style="margin: 0;"><strong>自动排除：</strong>「自定义」不参与随机生成；「灵感套装」需在下方分组中手动启用分类后才参与</p>
-            <p style="margin: 6px 0 0 0;"><strong>灵感套装模式：</strong>节点随机逻辑选择「灵感套装」时，从上方已启用的灵感分类中按权重抽取 1 条完整提示词</p>
+            <p style="margin: 0;"><strong>自动排除：</strong>「自定义」不参与随机生成；「灵感发现」需在下方分组中手动启用分类后才参与</p>
+            <p style="margin: 6px 0 0 0;"><strong>灵感发现模式：</strong>节点随机逻辑选择「灵感发现」时，从上方已启用的灵感分类中按权重抽取 1 条完整提示词</p>
         </div>`,
         categoriesTitle: "分类权重设置",
         generalTags: "[常规标签] - 画质、摄影、构图、光影",
@@ -232,9 +238,9 @@ export const i18n = {
         props: "[道具] - 翅膀、尾巴、耳朵、角",
         scenes: "[场景类] - 光线环境、室外、建筑、自然景观",
         animals: "[动物生物] - 动物、幻想生物、行为动态",
-        inspirationSetsGroup: "[灵感套装] - 智爱精选、KOOK精选等灵感词库",
-        nsfw: "[涩影湿] - 性行为、性暗示、性行为类型、身体部位、道具与玩具",
-        sexualActs: "性行为",
+        inspirationSetsGroup: "[灵感发现] - 智爱、KOOK等灵感词库",
+        nsfw: "[涩影湿] - 涩行为、涩暗示、行为类型、身体部位、道具与玩具",
+        sexualActs: "涩行为",
         presetApplied: "预设已应用",
         weight: "权重",
         count: "数量",
@@ -433,6 +439,12 @@ export const i18n = {
         insertInspirationSet: "Insert Inspiration Set",
         searchInspiration: "Search inspiration...",
         noInspirationFound: "No inspiration found",
+        pagerPrev: "Previous page",
+        pagerNext: "Next page",
+        pagerFirst: "First page",
+        pagerLast: "Last page",
+        pagerEditHint: "Enter a page number and press Enter",
+        pagerPageDesc: "Page {page} of {total}",
         inspirationMasterpiece: "Masterpiece",
         inspirationAnime: "Anime Style",
         inspirationRealistic: "Realistic",
@@ -568,7 +580,7 @@ export const i18n = {
             <p style="margin: 0 0 6px 0;"><strong>Target Count:</strong> No Limit sets no target; Auto Fill tops up to the target range when short and never trims; Fixed Count tops up when short and randomly trims when over. Target range 1-50</p>
             <p style="margin: 0 0 6px 0;"><strong>Adult Content:</strong> Switch at the right of the "Random Presets" title. When on, the "Pornographer" categories join generation using the weights and counts below; when off, those controls are disabled and excluded</p>
             <p style="margin: 0 0 6px 0;"><strong>Suggestions:</strong> Core categories weight 2-3, auxiliary 1; Quality/Lighting 1-2, Clothing 2, Others 1</p>
-            <p style="margin: 0;"><strong>Auto Exclude:</strong> "Custom" is always excluded; "Inspiration" categories only join after you enable them in the group below</p>
+            <p style="margin: 0;"><strong>Auto Exclude:</strong> "Custom" is always excluded; "Inspiration Discovery" categories only join after you enable them in the group below</p>
             <p style="margin: 6px 0 0 0;"><strong>Inspiration mode:</strong> with random logic "Inspiration Sets", one full prompt is drawn by weight from the inspiration categories enabled above</p>
         </div>`,
         categoriesTitle: "Category Weight Settings",
@@ -579,7 +591,7 @@ export const i18n = {
         props: "[Props] - Wings, Tails, Ears, Horns",
         scenes: "[Scenes] - Lighting, Outdoor, Architecture, Nature",
         animals: "[Creatures] - Animals, Fantasy, Behavior",
-        inspirationSetsGroup: "[Inspiration] - ZhiAi Selection, KOOK Select and more",
+        inspirationSetsGroup: "[Inspiration Discovery] - ZhiAi, KOOK and more",
         nsfw: "[Pornographer] - Sexual Acts, Suggestive, Body Parts, Toys",
         sexualActs: "Sexual Acts",
         presetApplied: "Preset applied",

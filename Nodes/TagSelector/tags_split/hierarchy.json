@@ -815,19 +815,27 @@
       }
     }
   },
-  "灵感套装": {
+  "灵感发现": {
     "file": "inspiration_sets.json",
     "children": {
-      "智爱精选": {
+      "智爱": {
         "file": "zhijia_selection.json",
         "children": null
       },
-      "KOOK精选": {
+      "KOOK": {
         "file": "kook_selection.json",
         "children": null
       },
-      "成人题材": {
+      "大呲花": {
+        "file": "dacihua_selection.json",
+        "children": null
+      },
+      "涩境": {
         "file": "adult_themes.json",
+        "children": null
+      },
+      "纯境": {
+        "file": "sfw_selection.json",
         "children": null
       }
     }
@@ -835,14 +843,14 @@
   "涩影湿": {
     "file": "nsfw_tags.json",
     "children": {
-      "性暗示": {
+      "涩暗示": {
         "file": "teasing.json",
         "children": null
       },
-      "性行为": {
+      "涩行为": {
         "file": "nsfw.json",
         "children": {
-          "性行为类型": {
+          "行为类型": {
             "file": "sex_types.json",
             "children": null
           },
