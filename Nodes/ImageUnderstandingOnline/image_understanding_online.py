@@ -32,6 +32,7 @@ except ImportError:
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
 TEMPLATE_CATEGORY_MAX_LEN = 24
+SYSTEM_TEMPLATE_CATEGORIES = ("图片反推", "视频反推", "音频反推", "提示词优化")
 CUSTOM_CONFIG_KEYS = ["custom_1", "custom_2", "custom_3", "custom_4", "custom_5", "custom_6"]
 
 BATCH_CONFIG_FILE = os.path.join(current_dir, "batch_config.json")
@@ -1295,6 +1296,8 @@ if PROMPT_SERVER_AVAILABLE:
             target = _clean_category(data.get("to"))
             if not source:
                 return web.json_response({"status": "error", "message": "Source category is required"}, status=400)
+            if source in SYSTEM_TEMPLATE_CATEGORIES:
+                return web.json_response({"status": "error", "message": "System category cannot be renamed"}, status=403)
             templates = _load_iuo_templates()
             categories = _load_iuo_categories()
             stored = source in categories
@@ -1330,6 +1333,8 @@ if PROMPT_SERVER_AVAILABLE:
             source = _clean_category(data.get("name"))
             if not source:
                 return web.json_response({"status": "error", "message": "Category name is required"}, status=400)
+            if source in SYSTEM_TEMPLATE_CATEGORIES:
+                return web.json_response({"status": "error", "message": "System category cannot be removed"}, status=403)
             templates = _load_iuo_templates()
             categories = _load_iuo_categories()
             stored = source in categories

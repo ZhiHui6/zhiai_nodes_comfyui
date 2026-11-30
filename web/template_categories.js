@@ -7,6 +7,13 @@ export const CATEGORY_ALL = "__all__";
 export const CATEGORY_NONE = "__none__";
 export const CATEGORY_MAX_LENGTH = MAX_LENGTH;
 
+export const SYSTEM_CATEGORIES = ["图片反推", "视频反推", "音频反推", "提示词优化"];
+const SYSTEM_CATEGORY_SET = new Set(SYSTEM_CATEGORIES);
+
+export function isSystemCategory(value) {
+    return SYSTEM_CATEGORY_SET.has(normalizeCategory(value));
+}
+
 const RENAME_URL = "/zhiai_nodes/template_categories/rename";
 const REMOVE_URL = "/zhiai_nodes/template_categories/remove";
 const CREATE_URL = "/zhiai_nodes/template_categories/create";
@@ -91,7 +98,7 @@ const CATEGORY_CSS = `
     border-color: var(--tc-chip-border-hover, rgba(255,255,255,.22));
 }
 .tc-manage {
-    position: fixed; z-index: 10050; box-sizing: border-box; overflow: hidden;
+    position: fixed; z-index: 10050; box-sizing: border-box; overflow: hidden; pointer-events: auto;
     display: flex; flex-direction: column; padding: 10px 12px 12px;
     font-family: inherit; font-size: var(--tc-field-font, 15px); color: var(--tc-field-fg, #DDE9F5);
     max-height: min(320px, 60vh); max-width: calc(100vw - 12px);
@@ -152,7 +159,7 @@ const CATEGORY_CSS = `
 .tc-input { flex: 1; min-width: 0; }
 .tc-picker :focus-visible { outline: 2px solid var(--tc-focus, #9CC2F5); outline-offset: 2px; }
 .tc-popup {
-    position: fixed; z-index: 10050; box-sizing: border-box;
+    position: fixed; z-index: 10050; box-sizing: border-box; pointer-events: auto;
     display: flex; flex-direction: column; padding: 6px;
     max-width: calc(100vw - 12px);
     font-family: inherit; font-size: var(--tc-field-font, 15px); color: var(--tc-field-fg, #DDE9F5);
@@ -361,6 +368,8 @@ export function buildCategoryFilter(options = {}) {
         manage = true,
         showCounts = true,
         variant = "chip",
+        systemTagLabel = "",
+        hideSystemCategories = false,
         onPick = () => {},
         onRenamed = () => {},
         onRequestRemove = () => {},
@@ -372,16 +381,22 @@ export function buildCategoryFilter(options = {}) {
     let editing = null;
     let panel = null;
     let anchor = null;
+    let hideSystem = !!hideSystemCategories;
 
     const element = document.createElement("div");
     element.className = variant === "list" ? "tc-filter tc-filter--list" : "tc-filter";
+
+    function visibleCategories() {
+        const names = deriveCategories(templates);
+        return hideSystem ? names.filter((name) => !isSystemCategory(name)) : names;
+    }
 
     function entries() {
         const counts = countByCategory(templates);
         const list = [{ key: CATEGORY_ALL, label: allLabel, count: templates.length, category: null }];
         const uncategorized = counts.get("") || 0;
         if (uncategorized > 0) list.push({ key: CATEGORY_NONE, label: noneLabel, count: uncategorized, category: null });
-        for (const name of deriveCategories(templates)) {
+        for (const name of visibleCategories()) {
             list.push({ key: name, label: name, count: counts.get(name) || 0, category: name });
         }
         return list;
@@ -457,6 +472,16 @@ export function buildCategoryFilter(options = {}) {
         label.className = "tc-manage__name";
         label.textContent = name;
         row.appendChild(label);
+
+        if (isSystemCategory(name)) {
+            if (systemTagLabel) {
+                const tag = document.createElement("span");
+                tag.className = "tc-badge";
+                tag.textContent = systemTagLabel;
+                row.appendChild(tag);
+            }
+            return row;
+        }
 
         const actions = document.createElement("span");
         actions.className = "tc-manage__actions";
@@ -604,7 +629,7 @@ export function buildCategoryFilter(options = {}) {
     function renderPanel() {
         if (!panel) return;
         const listEl = panel.querySelector(".tc-manage__list");
-        const names = deriveCategories(templates);
+        const names = visibleCategories();
         if (!names.length) {
             const empty = document.createElement("div");
             empty.className = "tc-manage__empty";
@@ -630,8 +655,9 @@ export function buildCategoryFilter(options = {}) {
         let left = rect.left;
         if (left + width > window.innerWidth - gap) left = window.innerWidth - width - gap;
         top = Math.max(gap, Math.min(top, window.innerHeight - height - gap));
-        panel.style.top = Math.round(top) + "px";
-        panel.style.left = Math.round(Math.max(gap, left)) + "px";
+        const offset = portalOffset(panel);
+        panel.style.top = Math.round(top - offset.top) + "px";
+        panel.style.left = Math.round(Math.max(gap, left) - offset.left) + "px";
     }
 
     function onManagerOutside(event) {
@@ -692,7 +718,7 @@ export function buildCategoryFilter(options = {}) {
         panel = shell;
         anchor.setAttribute("aria-expanded", "true");
         mirrorTheme(element, shell);
-        document.body.appendChild(shell);
+        resolvePortalHost(element).appendChild(shell);
         renderPanel();
         placeManager();
         document.addEventListener("pointerdown", onManagerOutside, true);
@@ -703,7 +729,7 @@ export function buildCategoryFilter(options = {}) {
     function render() {
         const list = entries();
         if (editing !== null && !list.some((entry) => entry.category === editing)) editing = null;
-        const names = deriveCategories(templates);
+        const names = visibleCategories();
         element.hidden = names.length === 0 && !manage;
         const nodes = list.map((entry) => chip(entry));
         if (manage) nodes.unshift(manageButton());
@@ -736,6 +762,17 @@ export function buildCategoryFilter(options = {}) {
             active = normalizeFilter(key);
             render();
         },
+        setHideSystemCategories: (hidden) => {
+            const next = !!hidden;
+            if (next === hideSystem) return;
+            hideSystem = next;
+            const list = entries();
+            if (active !== CATEGORY_ALL && !list.some((entry) => entry.key === active)) {
+                active = CATEGORY_ALL;
+                onPick(active);
+            }
+            render();
+        },
     };
 }
 
@@ -750,6 +787,18 @@ const THEME_VARS = [
 ];
 
 let openPicker = null;
+
+function resolvePortalHost(element) {
+    const overlay = element && element.closest ? element.closest(".tm-overlay") : null;
+    return overlay || document.body;
+}
+
+function portalOffset(node) {
+    const host = node && node.parentElement;
+    if (!host || host === document.body) return { left: 0, top: 0 };
+    const rect = host.getBoundingClientRect();
+    return { left: rect.left, top: rect.top };
+}
 
 function mirrorTheme(source, target) {
     const computed = window.getComputedStyle(source);
@@ -846,8 +895,9 @@ export function buildCategoryPicker(options = {}) {
         let left = rect.left;
         if (left + width > window.innerWidth - gap) left = window.innerWidth - width - gap;
         top = Math.max(gap, Math.min(top, window.innerHeight - height - gap));
-        popup.style.top = Math.round(top) + "px";
-        popup.style.left = Math.round(Math.max(gap, left)) + "px";
+        const offset = portalOffset(popup);
+        popup.style.top = Math.round(top - offset.top) + "px";
+        popup.style.left = Math.round(Math.max(gap, left) - offset.left) + "px";
     }
 
     function closePopup() {
@@ -909,7 +959,7 @@ export function buildCategoryPicker(options = {}) {
         popupEl.addEventListener("keydown", onPopupKeyDown);
 
         popup = popupEl;
-        document.body.appendChild(popupEl);
+        resolvePortalHost(select).appendChild(popupEl);
         mirrorTheme(select, popupEl);
         select.setAttribute("aria-expanded", "true");
         openPicker = closePopup;

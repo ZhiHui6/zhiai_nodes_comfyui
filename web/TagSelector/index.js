@@ -10,7 +10,7 @@ import { getState, setState, resetState } from './core/state.js';
 import { clearAllCaches } from './core/cache.js';
 import { PerformanceUtils } from './core/performance.js';
 import { loadTagsData } from './services/tagService.js';
-import { searchTags, generateRandomCombination } from './services/index.js';
+import { searchTags } from './services/index.js';
 import { 
     loadAdultContentSettings, 
     isAdultContentEnabled,
@@ -30,7 +30,6 @@ const TagSelector = {
     open: null,
     close: null,
     search: searchTags,
-    generateRandom: generateRandomCombination,
     getSelectedTags,
     getSelectedTagsString,
     setSelectedTags,
@@ -87,6 +86,5 @@ export {
     initializeTagSelector,
     loadTagsData,
     searchTags,
-    generateRandomCombination,
     showToast
 };

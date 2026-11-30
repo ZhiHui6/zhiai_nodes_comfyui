@@ -27,15 +27,6 @@
             },
             "api_url": "https://openapi.youdao.com/api"
         },
-        "zhipu": {
-            "name": "智谱AI翻译",
-            "enabled": true,
-            "config": {
-                "api_key": "",
-                "model": ""
-            },
-            "api_url": "https://open.bigmodel.cn/api/paas/v4/chat/completions"
-        },
         "google": {
             "name": "谷歌翻译",
             "enabled": true,

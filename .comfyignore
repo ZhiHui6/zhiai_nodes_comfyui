@@ -39,7 +39,6 @@ images/
 !icon.png
 
 # ─── 敏感信息 ───
-config/api_keys.json
 Nodes/ImageUnderstandingOnline/api_config.json
 
 # ─── 本地运行态：批处理最近文件夹与断点进度 ───

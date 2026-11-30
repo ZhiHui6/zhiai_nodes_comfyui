@@ -294,18 +294,6 @@
             "random_logic": {
                 "name": "随机逻辑"
             },
-            "expand_mode": {
-                "name": "扩写模式"
-            },
-            "output_language": {
-                "name": "输出语言"
-            },
-            "platform": {
-                "name": "API平台"
-            },
-            "max_tokens": {
-                "name": "最大令牌数"
-            },
             "tag_edit": {
                 "name": "标签编辑"
             }
@@ -1225,7 +1213,7 @@
     },
     "MultiPlatformTranslate": {
         "display_name": "多平台翻译器",
-        "description": "调用免密钥的免费翻译（有道演示 / Bing Edge / 阿里网页版），或百度、阿里云、有道、智谱 AI、谷歌服务翻译文本。",
+        "description": "调用免密钥的智爱内置翻译（有道演示 / Bing Edge / 阿里网页版），或百度、阿里云、有道、谷歌服务翻译文本。",
         "inputs": {
             "enable_translate": {
                 "name": "启用翻译"

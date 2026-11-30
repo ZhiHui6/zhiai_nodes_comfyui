@@ -232,10 +232,11 @@
 
 <b>参数说明</b>：
 - <b>tag_edit：</b>手动编辑的标签文本，支持直接输入或粘贴
-- <b>random_logic：</b>随机逻辑选择（Disabled/Random Tags/Character Extractor）
+- <b>random_logic：</b>随机逻辑选择（Disabled/Random Tags/Character Extractor/Inspiration Sets）
   - <b>Disabled：</b>禁用随机功能
   - <b>Random Tags：</b>使用随机标签界面中配置的规则生成标签
   - <b>Character Extractor：</b>使用角色提取器功能获取标签
+  - <b>Inspiration Sets：</b>从随机标签界面已启用的灵感套装分类中按权重抽取 1 条完整提示词
 - <b>expand_mode：</b>扩写模式选择（Disabled/Tag Style/Natural Language/Structured JSON）
 - <b>output_language：</b>扩写结果语言（Chinese/English）
 - <b>platform：</b>API平台选择（auto自动选择可用平台）
@@ -1002,7 +1003,6 @@ git clone https://github.com/ZhiHui6/zhiai_nodes_comfyui.git
 ### 🔑 首次使用配置
 
 - **联网需求**：翻译、AI 扩写、在线图像理解会调用远端接口；文本处理、图像与 Latent 类节点完全本地运行。
-- **LLM 平台密钥**：打开 ComfyUI 的「设置」面板 → **ZhiAI** → 点击「📝 API 设置」，即可为 OpenAI、Google、ZhipuAI、DeepSeek、SiliconFlow、MoonshotAI、MiniMax、Alibaba、VolcEngine、Tencent、ModelScope 以及自定义接口填写 API Key、Base URL 与模型名称，并支持测试连接。标签选择器的 AI 扩写直接读取这套配置（`platform` 选择 auto 时自动挑用可用平台），图像理解在线版的接口配置也与之共用同一份存储。
 - **翻译平台密钥**：点击「多平台翻译」节点标题栏帮助按钮左侧的齿轮按钮，分别填写百度、阿里云、有道、智谱AI、谷歌在线的密钥。
 - **LM Studio**：需要本机运行 LM Studio 并开启本地服务器（默认端口 1234），详见上文该节点的「前置要求」。
 

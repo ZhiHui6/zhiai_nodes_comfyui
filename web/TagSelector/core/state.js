@@ -16,7 +16,7 @@ const state = {
     adultUnlockTimestamp: 0,
     adultFailedAttempts: 0,
     adultLockoutUntil: 0,
-    currentSelectedPreset: '默认预设',
+    currentSelectedPreset: '自定义',
     randomSettings: null
 };
 
@@ -45,7 +45,7 @@ function resetState() {
     state.adultUnlockTimestamp = 0;
     state.adultFailedAttempts = 0;
     state.adultLockoutUntil = 0;
-    state.currentSelectedPreset = '默认预设';
+    state.currentSelectedPreset = '自定义';
 }
 
 export { state, getState, setState, resetState, ADULT_SESSION_TIMEOUT, ADULT_MAX_FAILED_ATTEMPTS, ADULT_LOCKOUT_DURATION, ADULT_STORAGE_SALT };

@@ -7,7 +7,6 @@ venv/
 test_*.html
 test_*.cjs
 node.zip
-config/api_keys.json
 Nodes/ImageUnderstandingOnline/api_config.json
 Nodes/ImageUnderstandingOnline/batch_config.json
 .DS_Store

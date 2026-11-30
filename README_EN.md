@@ -226,7 +226,7 @@ A new generation of intelligent tag management system, integrating massive prese
 - <b>Custom Tag Management:</b> Supports adding, editing, and deleting personal exclusive tags to create personalized tag libraries
 - <b>Intelligent Search and Location:</b> Supports keyword search to quickly find target tags
 - <b>Real-time Selection Statistics:</b> Dynamically displays the count and detailed list of selected tags
-- <b>Random Tag Generation:</b> Intelligent random tag generation function, supporting automatic generation of diverse tag combinations based on category weights and quantity configuration
+- <b>Random Tag Generation:</b> Intelligent random tag generation function, supporting automatic generation of diverse tag combinations based on category weights and quantity configuration; also supports drawing a full prompt from enabled Inspiration sources
 - <b>Built-in AI Expansion</b>: One-click intelligent expansion function, supporting both tag-style and natural language-style expansion modes
 
 <br>
@@ -997,7 +997,6 @@ After installation every node sits under the **Zhi.AI** top-level category of th
 ### 🔑 First-run Configuration
 
 - **Network access**: translation, AI expansion and online image understanding call remote endpoints; the text, image and latent tools run entirely locally.
-- **LLM platform keys**: open the ComfyUI **Settings** panel → **ZhiAI** → click "📝 API Settings" to fill in API Key, Base URL and model name for OpenAI, Google, ZhipuAI, DeepSeek, SiliconFlow, MoonshotAI, MiniMax, Alibaba, VolcEngine, Tencent, ModelScope and any custom endpoint, with a connection test included. The Tag Selector's AI expansion reads this configuration directly (`platform` set to auto picks whichever profile is available), and Image Understanding Online shares the same storage for its endpoint profiles.
 - **Translation keys**: click the gear button in the Multi-Platform Translation node's title bar (left of the help button) to enter the credentials of Baidu, Alibaba Cloud, Youdao, Zhipu AI and Google separately.
 - **LM Studio**: run LM Studio locally with its server enabled (default port 1234); see the Prerequisites of that node above.
 

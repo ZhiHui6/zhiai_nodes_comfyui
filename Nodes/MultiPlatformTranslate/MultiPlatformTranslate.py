@@ -15,7 +15,7 @@ class MultiPlatformTranslate:
         return {
             "required": {
                 "enable_translate": ("BOOLEAN", {"default": True}),
-                "platform": (["free", "baidu", "aliyun", "youdao", "zhipu", "google"], {"default": "baidu"}),
+                "platform": (["free", "baidu", "aliyun", "youdao", "google"], {"default": "baidu"}),
                 "source_language": (["auto", "zh", "en"], {"default": "auto"}),
                 "target_language": (["zh", "en"], {"default": "en"}),
                 "your_text": ("STRING", {"default": "", "multiline": True}),
@@ -26,7 +26,7 @@ class MultiPlatformTranslate:
     RETURN_NAMES = ("translation_result",)
     FUNCTION = "translate"
     CATEGORY = "Zhi.AI/Text"
-    DESCRIPTION = "Translates text with a key-free free service (Youdao demo / Bing Edge / Alibaba web) or Baidu, Aliyun, Youdao, Zhipu AI and Google, with API settings managed from the Configuration Management dialog."
+    DESCRIPTION = "Translates text with a key-free free service (Youdao demo / Bing Edge / Alibaba web) or Baidu, Aliyun, Youdao and Google, with API settings managed from the Configuration Management dialog."
 
     def __init__(self):
         self.config_path = os.path.join(os.path.dirname(__file__), "MultiPlatformTranslateConfig.json")
@@ -46,7 +46,6 @@ class MultiPlatformTranslate:
                 "baidu": {"name": "百度翻译", "config": {"app_id": "", "api_key": ""}},
                 "aliyun": {"name": "阿里云翻译", "config": {"access_key_id": "", "access_key_secret": ""}},
                 "youdao": {"name": "有道翻译", "config": {"app_key": "", "app_secret": ""}},
-                "zhipu": {"name": "智谱AI翻译", "config": {"api_key": "", "model": "glm-4-flash"}},
                 "google": {"name": "谷歌翻译", "config": {}}
             }
         }
@@ -78,8 +77,6 @@ class MultiPlatformTranslate:
                 result = self.translate_aliyun(platform_config["config"], source_language, target_language, your_text)
             elif platform == "youdao":
                 result = self.translate_youdao(platform_config["config"], source_language, target_language, your_text)
-            elif platform == "zhipu":
-                result = self.translate_zhipu(platform_config["config"], source_language, target_language, your_text)
             elif platform == "google":
                 result = self.translate_google(platform_config["config"], source_language, target_language, your_text)
             else:
@@ -326,49 +323,6 @@ class MultiPlatformTranslate:
         except Exception as e:
             print(f"Google translation error: {e}")
             return text
-
-    def translate_zhipu(self, config, source_language, target_language, text):
-        api_key = config.get("api_key", "")
-        model = config.get("model", "glm-4-flash")
-        
-        if not api_key:
-            raise ValueError("Zhipu AI API key not configured")
-
-        url = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
-        
-        if source_language == "auto":
-            prompt = f"请将以下文本翻译成{target_language}，只需要返回翻译结果，不要添加任何解释或说明：\n\n{text}"
-        else:
-            source_lang_name = self.get_language_name(source_language)
-            target_lang_name = self.get_language_name(target_language)
-            prompt = f"请将以下{source_lang_name}文本翻译成{target_lang_name}，只需要返回翻译结果，不要添加任何解释或说明：\n\n{text}"
-        
-        post_data = {
-            "model": model,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
-            "temperature": 0.1,
-            "max_tokens": 2048
-        }
-
-        headers = {
-            'Content-Type': 'application/json',
-            'Authorization': f'Bearer {api_key}',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        }
-
-        response = requests.post(url, headers=headers, data=json.dumps(post_data))
-        result = response.json()
-        
-        if response.status_code == 200 and 'choices' in result and len(result['choices']) > 0:
-            return result['choices'][0]['message']['content'].strip()
-        else:
-            error_msg = result.get('error', {}).get('message', 'Unknown error') if 'error' in result else 'Unknown error'
-            raise Exception(f"Zhipu AI translation error: {error_msg}")
 
     def get_language_name(self, lang_code):
         lang_names = {

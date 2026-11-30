@@ -57,12 +57,6 @@ class MultiPlatformTranslateAPI:
                     "config": {"app_key": "", "app_secret": ""},
                     "api_url": "https://openapi.youdao.com/api"
                 },
-                "zhipu": {
-                    "name": "智谱AI翻译",
-                    "enabled": True,
-                    "config": {"api_key": "", "model": "glm-4-flash"},
-                    "api_url": "https://open.bigmodel.cn/api/paas/v4/chat/completions"
-                },
                 "google": {
                     "name": "谷歌翻译",
                     "enabled": True,
@@ -230,44 +224,6 @@ class MultiPlatformTranslateAPI:
         except Exception as e:
             return {"success": False, "error": f"连接异常: {str(e)}"}
 
-    async def test_zhipu_connection(self, config):
-        try:
-            api_key = config.get("api_key", "")
-            model = config.get("model", "glm-4-flash")
-            
-            if not api_key:
-                return {"success": False, "error": "API Key 不能为空"}
-
-            url = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
-            post_data = {
-                "model": model,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": "你好"
-                    }
-                ],
-                "temperature": 0.1,
-                "max_tokens": 50
-            }
-
-            headers = {
-                'Content-Type': 'application/json',
-                'Authorization': f'Bearer {api_key}',
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-            }
-
-            response = requests.post(url, headers=headers, data=json.dumps(post_data), timeout=10)
-            result = response.json()
-            
-            if response.status_code == 200 and 'choices' in result and len(result['choices']) > 0:
-                return {"success": True, "message": "连接成功"}
-            else:
-                error_msg = result.get('error', {}).get('message', '未知错误') if 'error' in result else '连接失败'
-                return {"success": False, "error": f"智谱AI连接失败: {error_msg}"}
-        except Exception as e:
-            return {"success": False, "error": f"连接异常: {str(e)}"}
-
     async def handle_config_get(self, request):
         try:
             config = self.load_config()
@@ -307,7 +263,6 @@ class MultiPlatformTranslateAPI:
                 "baidu": self.test_baidu_connection,
                 "aliyun": self.test_aliyun_connection,
                 "youdao": self.test_youdao_connection,
-                "zhipu": self.test_zhipu_connection,
                 "google": self.test_google_connection
             }
             

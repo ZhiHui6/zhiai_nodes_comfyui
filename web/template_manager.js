@@ -1,5 +1,6 @@
 import { app } from "/scripts/app.js";
 import { attachPanelTooltip } from "./panel_kit.js";
+import { openTranslatePlatformSettings } from "./Multi_platform_translate_settings.js";
 import {
     CATEGORY_ALL,
     applyCategoryTheme,
@@ -13,6 +14,7 @@ import {
 } from "./template_categories.js";
 
 const TEMPLATES_API = "/zhiai_nodes/image_understanding/templates";
+const SHOW_SYSTEM_CATEGORIES_SETTING = "zhiai_nodes.TemplateManager.ShowSystemCategories";
 const STYLE_ID = "zhai-template-manager-styles";
 const PICKER_CLASS = "tm-picker";
 
@@ -22,8 +24,16 @@ const i18n = {
         templateCenter: "模板中心",
         settingsCategory: "ZhiAI",
         settingsSection: "模板管理",
-        settingsRowName: "提示词模板管理",
-        openManagerBtn: "📚 模板管理",
+        settingsSystemRowName: "显示系统默认分类",
+        settingsSystemRowTooltip: "关闭后，「图片反推 / 视频反推 / 音频反推 / 提示词优化」将从模板分类列表中隐藏。这四项为系统默认分类，不可删除、不可重命名。",
+        categorySystemTag: "系统",
+        menuOpenTemplates: "📚 模板管理",
+        menuOpenTranslate: "🌐 翻译平台配置",
+        settingsEntryName: "提示词模板管理",
+        settingsEntryBtn: "模板管理",
+        translateSection: "翻译平台",
+        translateEntryName: "翻译平台配置管理",
+        translateEntryBtn: "配置",
         searchTemplates: "搜索模板...",
         createTemplate: "新建模板",
         refresh: "刷新",
@@ -68,8 +78,16 @@ const i18n = {
         templateCenter: "Template Center",
         settingsCategory: "ZhiAI",
         settingsSection: "Templates",
-        settingsRowName: "Prompt template management",
-        openManagerBtn: "📚 Templates",
+        settingsSystemRowName: "Show built-in categories",
+        settingsSystemRowTooltip: "When disabled, \"Image description / Video description / Audio description / Prompt refinement\" are hidden from the template category list. These are built-in categories and cannot be deleted or renamed.",
+        categorySystemTag: "Built-in",
+        menuOpenTemplates: "📚 Template Manager",
+        menuOpenTranslate: "🌐 Translation settings",
+        settingsEntryName: "Prompt template management",
+        settingsEntryBtn: "Templates",
+        translateSection: "Translation",
+        translateEntryName: "Translation platform configuration",
+        translateEntryBtn: "Configure",
         searchTemplates: "Search templates...",
         createTemplate: "New template",
         refresh: "Refresh",
@@ -119,6 +137,11 @@ function getLocale() {
 function $t(key) {
     const locale = getLocale();
     return i18n[locale][key] ?? i18n.en[key] ?? key;
+}
+
+function showSystemCategories() {
+    const value = app?.ui?.settings?.getSettingValue?.(SHOW_SYSTEM_CATEGORIES_SETTING);
+    return value !== false;
 }
 
 export const TEMPLATE_MANAGER_THEME_GLASS = {
@@ -543,6 +566,8 @@ export function createTemplateManager(options = {}) {
         cancelLabel: $t("cancel"),
         closeLabel: $t("close"),
         newPlaceholder: $t("categoryNamePlaceholder"),
+        systemTagLabel: $t("categorySystemTag"),
+        hideSystemCategories: !showSystemCategories(),
         onPick: (key) => {
             activeCategory = key;
             render();
@@ -657,6 +682,7 @@ export function createTemplateManager(options = {}) {
             templates = [];
             notify($t("loadFailed"), "error");
         }
+        filter.setHideSystemCategories(!showSystemCategories());
         filter.sync(templates, categories);
         render();
     }
@@ -696,7 +722,10 @@ export function openTemplateManagerDialog(options = {}) {
     overlay.appendChild(panel);
     mountOverlay(overlay);
 
-    activeDialog = { close: () => { activeDialog = null; close(); } };
+    activeDialog = {
+        close: () => { activeDialog = null; close(); },
+        refresh: () => manager.refresh(),
+    };
     return activeDialog;
 }
 
@@ -733,6 +762,7 @@ export function toggleTemplatePicker(options = {}) {
         manage: false,
         showCounts: false,
         variant: "list",
+        hideSystemCategories: !showSystemCategories(),
         onPick: (key) => {
             activeCategory = key;
             render();
@@ -869,24 +899,172 @@ export function toggleTemplatePicker(options = {}) {
     search.focus();
 }
 
+const OPEN_TEMPLATES_COMMAND = "ZhiaiNodes.TemplateManager.Open";
+const OPEN_TRANSLATE_COMMAND = "ZhiaiNodes.MultiPlatformTranslate.OpenSettings";
+
+function openTemplateManager() {
+    openTemplateManagerDialog({ theme: TEMPLATE_MANAGER_THEME_GLASS });
+}
+
+const SETTINGS_DIALOG_SELECTOR = '[data-testid="settings-dialog"], .settings-dialog';
+
+function normalizeText(value) {
+    return String(value || "").replace(/\s+/g, "");
+}
+
+const ENTRY_ICONS = {
+    book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    languages: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
+};
+
+const SETTINGS_ENTRIES = [
+    {
+        attr: "data-zhiai-template-entry",
+        groupKey: "settingsSection",
+        rowKey: "settingsEntryName",
+        buttonKey: "settingsEntryBtn",
+        icon: "book",
+        open: openTemplateManager,
+        fallbackGroupKey: null,
+    },
+    {
+        attr: "data-zhiai-translate-entry",
+        groupKey: "translateSection",
+        rowKey: "translateEntryName",
+        buttonKey: "translateEntryBtn",
+        icon: "languages",
+        open: openTranslatePlatformSettings,
+        fallbackGroupKey: "settingsSection",
+    },
+];
+
+function buildSettingsEntryRow(entry) {
+    ensureStyles();
+    const row = document.createElement("div");
+    row.setAttribute(entry.attr, "1");
+    row.className = "setting-item mb-3";
+    row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;box-sizing:border-box;";
+
+    const label = document.createElement("span");
+    label.textContent = $t(entry.rowKey);
+    label.style.cssText = "font-size:14px;line-height:1.4;";
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tm-btn tm-btn--primary";
+    button.style.cssText = "gap:6px;";
+    button.style.setProperty("--tm-accent", "#3B82F6");
+    button.style.setProperty("--tm-accent-hover", "#2563EB");
+    button.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        + (ENTRY_ICONS[entry.icon] || ENTRY_ICONS.book) + "</svg>";
+    const buttonLabel = document.createElement("span");
+    buttonLabel.textContent = $t(entry.buttonKey);
+    button.appendChild(buttonLabel);
+    button.onclick = entry.open;
+
+    row.append(label, button);
+    return row;
+}
+
+function findSettingsHeading(scope, key) {
+    const section = normalizeText($t(key));
+    for (const heading of scope.querySelectorAll("h3")) {
+        if (normalizeText(heading.textContent).includes(section)) return heading;
+    }
+    return null;
+}
+
+function createSettingsGroup(key) {
+    const group = document.createElement("div");
+    group.className = "setting-group";
+    group.setAttribute("data-zhiai-created-group", "1");
+    const divider = document.createElement("div");
+    divider.className = "my-8 border-t";
+    group.appendChild(divider);
+    const heading = document.createElement("h3");
+    heading.className = "text-base";
+    heading.textContent = $t(key);
+    group.appendChild(heading);
+    return group;
+}
+
+function clearSettingsEntries(scope) {
+    const selector = '[data-zhiai-template-entry],[data-zhiai-translate-entry],[data-zhiai-created-group]';
+    for (const element of scope.querySelectorAll(selector)) element.remove();
+}
+
+function syncSettingsEntry() {
+    const scope = document.querySelector(SETTINGS_DIALOG_SELECTOR) || document.body;
+    const anchorHeading = findSettingsHeading(scope, "settingsSection");
+    if (!anchorHeading) {
+        clearSettingsEntries(scope);
+        return;
+    }
+    for (const entry of SETTINGS_ENTRIES) {
+        if (document.querySelector("[" + entry.attr + "]")) continue;
+        let heading = findSettingsHeading(scope, entry.groupKey);
+        if (!heading && entry.fallbackGroupKey) {
+            let group = scope.querySelector("[data-zhiai-created-group]");
+            if (!group) {
+                const anchorGroup = anchorHeading.closest(".setting-group");
+                if (!anchorGroup) continue;
+                group = createSettingsGroup(entry.groupKey);
+                anchorGroup.insertAdjacentElement("afterend", group);
+            }
+            heading = group.querySelector("h3");
+            if (heading) heading.textContent = $t(entry.groupKey);
+        }
+        if (!heading) continue;
+        heading.insertAdjacentElement("afterend", buildSettingsEntryRow(entry));
+    }
+}
+
+let settingsEntryScheduled = false;
+
+function scheduleSettingsEntry() {
+    if (settingsEntryScheduled) return;
+    settingsEntryScheduled = true;
+    requestAnimationFrame(() => {
+        settingsEntryScheduled = false;
+        syncSettingsEntry();
+    });
+}
+
+function watchSettingsEntry() {
+    syncSettingsEntry();
+    const observer = new MutationObserver(scheduleSettingsEntry);
+    observer.observe(document.body, { childList: true, subtree: true });
+}
+
 app.registerExtension({
     name: "ZhiAI.TemplateManager",
+    commands: [
+        {
+            id: OPEN_TEMPLATES_COMMAND,
+            label: $t("menuOpenTemplates"),
+            function: openTemplateManager,
+        },
+        {
+            id: OPEN_TRANSLATE_COMMAND,
+            label: $t("menuOpenTranslate"),
+            function: openTranslatePlatformSettings,
+        },
+    ],
+    menuCommands: [
+        { path: ["Extensions"], commands: [OPEN_TEMPLATES_COMMAND, OPEN_TRANSLATE_COMMAND] },
+    ],
     setup() {
         app.ui?.settings?.addSetting?.({
-            id: "zhiai_nodes.TemplateManager",
+            id: SHOW_SYSTEM_CATEGORIES_SETTING,
             category: [$t("settingsCategory"), $t("settingsSection")],
-            name: $t("settingsRowName"),
-            type: () => {
-                ensureStyles();
-                const btn = document.createElement("button");
-                btn.className = "tm-btn tm-btn--primary";
-                btn.textContent = $t("openManagerBtn");
-                applyCategoryTheme(btn, TEMPLATE_MANAGER_THEME_GLASS);
-                btn.onclick = () => openTemplateManagerDialog({
-                    theme: TEMPLATE_MANAGER_THEME_GLASS,
-                });
-                return btn;
+            name: $t("settingsSystemRowName"),
+            tooltip: $t("settingsSystemRowTooltip"),
+            type: "boolean",
+            defaultValue: true,
+            onChange: () => {
+                activeDialog?.refresh?.();
             },
         });
+        watchSettingsEntry();
     },
 });

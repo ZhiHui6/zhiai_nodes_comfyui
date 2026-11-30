@@ -8,17 +8,6 @@ export {
 } from './searchService.js';
 
 export { 
-    selectWeightedTags, 
-    getRandomTagsFromArray, 
-    generateRandomCombination, 
-    getTagsForCategory, 
-    resetRandomSettings, 
-    applyPreset, 
-    updateCategorySetting, 
-    getRandomSettings 
-} from './randomService.js';
-
-export { 
     convertTagsFormat, 
     hasDeepNesting, 
     loadTagsData, 

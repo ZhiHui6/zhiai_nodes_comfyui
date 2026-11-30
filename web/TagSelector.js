@@ -48,6 +48,23 @@ function applyTagChipState(element, state) {
     element.style.boxShadow = spec.boxShadow;
 }
 
+// 弹窗固定为随机标签视图的宽度：7 列预设卡片
+// 额外宽度 = 分类侧栏 129 + tagContent padding 24 + 内容 padding 32
+//          + 预设区块 padding/边框 34 + 滚动条与安全余量 31
+const PRESET_GRID_COLUMNS = 7;
+const PRESET_CARD_MIN_WIDTH = 180;
+const PRESET_GRID_GAP = 12;
+const RANDOM_DIALOG_CHROME_WIDTH = 252;
+const RANDOM_DIALOG_WIDTH = PRESET_GRID_COLUMNS * PRESET_CARD_MIN_WIDTH
+    + (PRESET_GRID_COLUMNS - 1) * PRESET_GRID_GAP
+    + RANDOM_DIALOG_CHROME_WIDTH;
+
+// 预设卡片统一主题色，仅用透明度区分选中与悬浮
+const PRESET_FRAME_COLOR = ZT.primary;
+const PRESET_FRAME_SOFT = 'rgba(59, 130, 246, 0.25)';
+const PRESET_FRAME_GLOW = 'rgba(59, 130, 246, 0.32)';
+const PRESET_FRAME_INSET = 'rgba(59, 130, 246, 0.12)';
+
 function tagChipBaseStyle() {
     return `display: inline-flex; align-items: center; gap: 4px; height: ${ZS.controlHeight}; box-sizing: border-box; padding: 0 11px; border: 1px solid ${ZT.border}; border-radius: ${ZR.md}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; font-weight: 500; line-height: 1; cursor: pointer; user-select: none; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;`;
 }
@@ -60,7 +77,7 @@ const CATEGORY_TAB_LEVELS = {
 
 function applyCategoryTabStyle(tab, level = 1) {
     const spec = CATEGORY_TAB_LEVELS[level] || CATEGORY_TAB_LEVELS[1];
-    tab.style.cssText = `display: flex; align-items: center; justify-content: center; height: ${spec.height}; box-sizing: border-box; padding: ${spec.padding}; min-width: ${spec.minWidth}; color: ${ZT.textLabel}; font-size: ${spec.fontSize}; font-weight: 500; white-space: normal; word-break: break-word; overflow-wrap: anywhere; text-align: center; cursor: pointer; position: relative; background: transparent; border: none; border-bottom: 2px solid transparent; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
+    tab.style.cssText = `display: flex; align-items: center; justify-content: center; height: ${spec.height}; box-sizing: border-box; padding: ${spec.padding}; min-width: ${spec.minWidth}; color: ${ZT.textLabel}; font-size: ${spec.fontSize}; font-weight: 500; white-space: normal; word-break: break-word; overflow-wrap: anywhere; text-align: center; cursor: pointer; position: relative; background: transparent; border: none; border-right: 1px solid ${ZT.border}; border-bottom: 2px solid transparent; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
 }
 
 function setCategoryTabState(tab, active) {
@@ -71,8 +88,40 @@ function setCategoryTabState(tab, active) {
     tab.style.borderBottom = `2px solid ${active ? ZT.primary : 'transparent'}`;
 }
 
+function applyNavRowDividers(container) {
+    const items = container.children;
+    for (const item of items) item.style.borderTop = 'none';
+    if (!items || items.length < 2) {
+        container.style.backgroundImage = 'none';
+        return;
+    }
+    const rowHeight = items[0].offsetHeight;
+    const firstTop = items[0].offsetTop;
+    let rowCount = 1;
+    for (const item of items) {
+        const row = Math.round((item.offsetTop - firstTop) / rowHeight) + 1;
+        if (row > rowCount) rowCount = row;
+    }
+    if (rowCount < 2) {
+        container.style.backgroundImage = 'none';
+        return;
+    }
+    const stops = ['transparent 0'];
+    for (let r = 1; r < rowCount; r++) {
+        const y = r * rowHeight;
+        stops.push(`transparent ${y - 1}px`, `${ZT.border} ${y - 1}px`, `${ZT.border} ${y}px`, `transparent ${y}px`);
+    }
+    container.style.backgroundImage = `linear-gradient(to bottom, ${stops.join(', ')})`;
+}
+
+function refreshNavRowDividers() {
+    if (!tagSelectorDialog) return;
+    [tagSelectorDialog.subCategoryTabs, tagSelectorDialog.subSubCategoryTabs, tagSelectorDialog.subSubSubCategoryTabs]
+        .forEach(el => { if (el) applyNavRowDividers(el); });
+}
+
 function applyCategoryItemStyle(item) {
-    item.style.cssText = `position: relative; display: flex; align-items: center; justify-content: center; padding: 11px 12px; color: ${ZT.textLabel}; font-size: ${ZF.label}; font-weight: 500; text-align: center; cursor: pointer; background: transparent; border-bottom: 1px solid ${ZT.border}; border-left: 3px solid transparent; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
+    item.style.cssText = `position: relative; display: flex; align-items: center; justify-content: center; margin: 3px 8px; padding: 9px 12px; color: ${ZT.textLabel}; font-size: ${ZF.body}; font-weight: 500; text-align: center; cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: ${ZR.md}; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
 }
 
 function applyFooterButtonStyle(button, background, hoverBackground) {
@@ -91,10 +140,11 @@ function applyFooterButtonStyle(button, background, hoverBackground) {
 
 function setCategoryItemState(item, active) {
     item.classList.toggle('active', active);
-    item.style.background = active ? ZT.glassSoft : 'transparent';
-    item.style.color = active ? ZT.textBright : ZT.textLabel;
+    item.style.background = active ? ZT.chip : 'transparent';
+    item.style.color = active ? ZT.chipInk : ZT.textLabel;
     item.style.fontWeight = active ? '600' : '500';
-    item.style.borderLeftColor = active ? ZT.primary : 'transparent';
+    item.style.borderColor = active ? ZT.borderHi : 'transparent';
+    item.style.boxShadow = active ? ZS.shadow.control : 'none';
 }
 
 const CONFIG = {
@@ -407,41 +457,18 @@ function getDescriptionHTML() {
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('feature2')}</li>
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('feature3')}</li>
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('feature4')}</li>
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('feature5')}</li>
 </ul>
 <h4 style="margin:12px 0 8px 0;color:#38bdf8;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">${$t('usageTitle')}</h4>
 <ul style="margin:0;padding:0;">
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('usage1')}</li>
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('usage2')}</li>
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('usage3')}</li>
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('usage4')}</li>
 </ul>
 <h4 style="margin:12px 0 8px 0;color:#38bdf8;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">${$t('paramsTitle')}</h4>
 <ul style="margin:0;padding:0;">
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('paramTagEdit')}</li>
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('paramAutoRandom')}</li>
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('paramExpandMode')}</li>
-<li style="margin:4px 0;padding-left:12px;list-style:none;position:relative;color:#94a3b8;">${$t('paramExpandMode1')}</li>
-<li style="margin:4px 0;padding-left:12px;list-style:none;position:relative;color:#94a3b8;">${$t('paramExpandMode2')}</li>
-<li style="margin:4px 0;padding-left:12px;list-style:none;position:relative;color:#94a3b8;">${$t('paramExpandMode3')}</li>
-<li style="margin:4px 0;padding-left:12px;list-style:none;position:relative;color:#94a3b8;">${$t('paramExpandMode4')}</li>
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('paramOutputLang')}</li>
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('paramPlatform')}</li>
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('paramMaxTokens')}</li>
 </ul>
-<h4 style="margin:12px 0 8px 0;color:#fbbf24;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">⚠️ ${$t('expandPrereqTitle')}</h4>
-<div style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.2);border-radius:8px;padding:12px;margin:8px 0;">
-<ul style="margin:0;padding:0;">
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#fcd34d;">${$t('expandPrereq1')}</li>
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#fcd34d;">${$t('expandPrereq2')}</li>
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#fcd34d;">${$t('expandPrereq3')}</li>
-<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#fcd34d;">${$t('expandPrereq4')}</li>
-</ul>
-<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(251,191,36,0.15);display:flex;align-items:center;justify-content:space-between;">
-<span style="color:#94a3b8;font-size:12px;">${$t('clickToConfig')}</span>
-<button id="zhiai-open-settings-btn" style="background:linear-gradient(135deg, #f59e0b 0%, #d97706 100%);color:#fff;border:none;border-radius:6px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s ease;box-shadow:0 2px 6px rgba(245,158,11,0.25);display:inline-flex;align-items:center;gap:4px;">⚙️ ${$t('openSettingsBtn')}</button>
-</div>
-</div>
 <h4 style="margin:12px 0 8px 0;color:#38bdf8;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">${$t('randomTitle')}</h4>
 <p style="margin:0 0 8px 0;color:#94a3b8;font-size:12px;">${$t('randomDesc')}</p>
 <ul style="margin:0;padding:0;">
@@ -459,41 +486,12 @@ function getDescriptionHTML() {
 </ul>`;
 }
 
-function createHelpPopup(description, onClose) {
+function createHelpPopup(description) {
     const docElement = DOM.div(`background: linear-gradient(135deg, rgba(15,23,42,0.98) 0%, rgba(30,41,59,0.98) 100%); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); position: absolute; color: #e2e8f0; font: 13px "Microsoft YaHei", "微软雅黑", "PingFang SC", "Hiragino Sans GB", sans-serif; line-height: 1.6; padding: 20px 24px 24px 24px; border-radius: 16px; border: 1px solid rgba(99,179,237,0.3); z-index: 1000; overflow: hidden; max-width: 560px; max-height: 600px; min-width: 400px; box-shadow: 0 0 40px rgba(59,130,246,0.15), 0 20px 60px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);`);
 
     docElement.innerHTML = `<div style="overflow-y:auto;max-height:540px;padding-right:8px;scrollbar-width:thin;scrollbar-color:rgba(96,165,250,0.25) transparent;">${description}</div>`;
 
     document.body.appendChild(docElement);
-
-    const bindSettingsBtn = () => {
-        const settingsBtn = docElement.querySelector('#zhiai-open-settings-btn');
-        if (settingsBtn) {
-            const newBtn = settingsBtn.cloneNode(true);
-            settingsBtn.parentNode.replaceChild(newBtn, settingsBtn);
-            
-            newBtn.addEventListener('click', () => {
-                if (typeof window.openZhiaiApiSettings === 'function') {
-                    if (docElement.parentNode) {
-                        docElement.remove();
-                    }
-                    if (onClose) onClose();
-                    window.openZhiaiApiSettings();
-                }
-            });
-            newBtn.addEventListener('mouseenter', () => {
-                newBtn.style.transform = 'scale(1.05)';
-                newBtn.style.boxShadow = '0 4px 16px rgba(245,158,11,0.4)';
-            });
-            newBtn.addEventListener('mouseleave', () => {
-                newBtn.style.transform = 'scale(1)';
-                newBtn.style.boxShadow = '0 2px 8px rgba(245,158,11,0.3)';
-            });
-        }
-    };
-
-    bindSettingsBtn();
-    docElement._bindSettingsBtn = bindSettingsBtn;
 
     return docElement;
 }
@@ -541,12 +539,11 @@ const commonStyles = {
     tooltip: {
         base: {
             position: 'absolute',
-            background: ZT.glassDeep,
+            background: ZT.base,
             color: ZT.textBright,
             borderRadius: ZR.sm,
-            border: `1px solid ${ZT.borderHi}`,
-            boxShadow: ZS.shadow.control,
-            backdropFilter: ZS.blur.control,
+            border: `1px solid ${ZT.line}`,
+            boxShadow: 'none',
             fontSize: ZF.micro,
             lineHeight: ZF.lhTight,
             transition: `opacity ${ZM.fast} ${ZM.easing}, transform ${ZM.fast} ${ZM.easing}`
@@ -891,18 +888,7 @@ function applyInputBtnVisibility() {
     app.graph?.setDirtyCanvas?.(true, true);
 }
 
-function isExpandModeDisabled(widget) {
-    if (!widget) return true;
-    const value = String(widget.value ?? "");
-    if (value === "Disabled") return true;
-    const values = Array.isArray(widget.options?.values) ? widget.options.values : [];
-    const index = values.indexOf(value);
-    if (index < 0) return false;
-    const original = Array.isArray(widget._zhiaiOriginalValues) ? widget._zhiaiOriginalValues : null;
-    return original ? original[index] === "Disabled" : index === 0;
-}
-
-const RANDOM_LOGIC_VALUES = new Set(["Disabled", "Random Tags", "Character Extractor"]);
+const RANDOM_LOGIC_VALUES = new Set(["Disabled", "Random Tags", "Character Extractor", "Inspiration Sets"]);
 
 app.registerExtension({
     name: "zhiai.TagSelector",
@@ -922,10 +908,7 @@ app.registerExtension({
 
                 if (this._tagSelectorHelp && helpElement === null) {
                     currentHelpLocale = currentLocale;
-                    helpElement = createHelpPopup(getDescriptionHTML(), () => {
-                        this._tagSelectorHelp = false;
-                        helpElement = null;
-                    });
+                    helpElement = createHelpPopup(getDescriptionHTML());
                 }
                 else if (!this._tagSelectorHelp && helpElement !== null) {
                     helpElement.remove();
@@ -934,9 +917,6 @@ app.registerExtension({
                 }
                 else if (this._tagSelectorHelp && helpElement !== null && currentHelpLocale !== currentLocale) {
                     helpElement.querySelector('div').innerHTML = getDescriptionHTML();
-                    if (helpElement._bindSettingsBtn) {
-                        helpElement._bindSettingsBtn();
-                    }
                     currentHelpLocale = currentLocale;
                 }
 
@@ -1065,11 +1045,33 @@ app.registerExtension({
             const configure = nodeType.prototype.configure;
             nodeType.prototype.configure = function (info) {
                 const values = info && Array.isArray(info.widgets_values) ? info.widgets_values : null;
-                if (values && values.length >= 6 && RANDOM_LOGIC_VALUES.has(String(values[0])) && typeof values[4] === "number") {
-                    info = {
-                        ...info,
-                        widgets_values: [values[5], values[0], values[1], values[2], values[3], values[4], ...values.slice(6)],
-                    };
+                if (values && values.length >= 2) {
+                    const isRandomLogic = (value) => RANDOM_LOGIC_VALUES.has(String(value));
+                    const isLegacyLayout =
+                        values.length >= 6 &&
+                        isRandomLogic(values[0]) &&
+                        typeof values[4] === "number";
+
+                    let randomLogic;
+                    let tagEdit;
+                    if (isLegacyLayout) {
+                        randomLogic = values[0];
+                        tagEdit = values[5];
+                    } else if (values.length >= 6) {
+                        randomLogic = values[1];
+                        tagEdit = values[0];
+                    } else if (isRandomLogic(values[0]) && !isRandomLogic(values[1])) {
+                        randomLogic = values[0];
+                        tagEdit = values[1];
+                    } else if (isRandomLogic(values[1]) && !isRandomLogic(values[0])) {
+                        randomLogic = values[1];
+                        tagEdit = values[0];
+                    } else {
+                        randomLogic = values[0];
+                        tagEdit = values[1];
+                    }
+
+                    info = { ...info, widgets_values: [randomLogic, tagEdit] };
                 }
                 return configure ? configure.call(this, info) : undefined;
             };
@@ -1081,36 +1083,6 @@ app.registerExtension({
             node._tagOpenBtnHovered = false;
             node._tagTitleHovered = null;
             refreshTitleBtnSettings();
-
-            const applyWidgetDisabled = (widget, disabled) => {
-                if (!widget) return;
-                widget.disabled = disabled;
-            };
-            
-            const updateExpandWidgets = () => {
-                const expandModeWidget = node.widgets?.find(w => w.name === "expand_mode");
-                const outputLangWidget = node.widgets?.find(w => w.name === "output_language");
-                const platformWidget = node.widgets?.find(w => w.name === "platform");
-                const maxTokensWidget = node.widgets?.find(w => w.name === "max_tokens");
-
-                const isDisabled = isExpandModeDisabled(expandModeWidget);
-
-                applyWidgetDisabled(outputLangWidget, isDisabled);
-                applyWidgetDisabled(platformWidget, isDisabled);
-                applyWidgetDisabled(maxTokensWidget, isDisabled);
-                node.setDirtyCanvas?.(true, true);
-            };
-
-            const expandModeWidget = node.widgets?.find(w => w.name === "expand_mode");
-            if (expandModeWidget) {
-                const originalCallback = expandModeWidget.callback;
-                expandModeWidget.callback = (value) => {
-                    if (originalCallback) originalCallback.call(node, value);
-                    updateExpandWidgets();
-                };
-            }
-
-            setTimeout(updateExpandWidgets, 100);
         }
     }
 });
@@ -1263,9 +1235,9 @@ function clearSearchCache() {
 }
 
 const STYLES = {
-    section: 'background: rgba(15,23,42,0.5); border: 1px solid rgba(59,130,246,0.3); border-radius: 8px; padding: 16px;',
-    sectionBlue: 'background: rgba(37,99,235,0.1); border: 1px solid rgba(37,99,235,0.3); border-radius: 8px; padding: 16px;',
-    titleH3: 'color: #60a5fa; font-size: 16px; font-weight: 600; margin: 0 0 12px 0;',
+    section: 'background: rgba(15,23,42,0.5); border: 1px solid rgba(59,130,246,0.3); border-radius: 8px; padding: 12px;',
+    sectionBlue: 'background: rgba(37,99,235,0.1); border: 1px solid rgba(37,99,235,0.3); border-radius: 8px; padding: 12px;',
+    titleH3: `color: #60a5fa; font-size: ${ZF.title}; font-weight: 600; margin: 0 0 8px 0;`,
     titleH4: 'color: ${color}; font-size: 14px; font-weight: 600; margin: 0 0 12px 0; padding-bottom: 8px; border-bottom: 1px solid ${color}30;',
     input: 'width: 60px; padding: 4px 6px; border: 1px solid rgba(59,130,246,0.4); border-radius: 4px; background: rgba(15,23,42,0.3); color: #e2e8f0; font-size: 12px;',
     label: 'color: #94a3b8; font-size: 12px;',
@@ -1304,18 +1276,7 @@ function $tcReverse(englishCategoryName) {
     return englishCategoryName;
 }
 
-const DISABLED_ADULT_CATEGORIES = {
-    '涩影湿.性暗示': { enabled: false, weight: 1, count: 1 },
-    '涩影湿.性行为.性行为类型': { enabled: false, weight: 1, count: 1 },
-    '涩影湿.性行为.身体部位': { enabled: false, weight: 1, count: 1 },
-    '涩影湿.性行为.道具与玩具': { enabled: false, weight: 1, count: 1 },
-    '涩影湿.性行为.束缚与调教': { enabled: false, weight: 1, count: 1 },
-    '涩影湿.性行为.特殊癖好与情境': { enabled: false, weight: 1, count: 1 },
-    '涩影湿.性行为.视觉风格与特定元素': { enabled: false, weight: 1, count: 1 },
-    '涩影湿.性行为.欲望表情': { enabled: false, weight: 1, count: 1 }
-};
-
-const ENABLED_ADULT_CATEGORIES = {
+const ADULT_CATEGORY_SETTINGS = {
     '涩影湿.性暗示': { enabled: true, weight: 2, count: 1 },
     '涩影湿.性行为.性行为类型': { enabled: true, weight: 3, count: 2 },
     '涩影湿.性行为.身体部位': { enabled: true, weight: 2, count: 1 },
@@ -1326,10 +1287,46 @@ const ENABLED_ADULT_CATEGORIES = {
     '涩影湿.性行为.欲望表情': { enabled: true, weight: 2, count: 1 }
 };
 
+function normalizeAdultCategories(settings, overrides) {
+    if (!settings) return;
+    const source = overrides || settings.adultCategories || {};
+    const adultCategories = {};
+    Object.entries(ADULT_CATEGORY_SETTINGS).forEach(([path, defaults]) => {
+        adultCategories[path] = { ...defaults, ...(source[path] || {}) };
+    });
+    settings.adultCategories = adultCategories;
+}
+
+function cloneAdultCategories() {
+    return JSON.parse(JSON.stringify(ADULT_CATEGORY_SETTINGS));
+}
+
+function setAdultSectionEnabled(section, enabled) {
+    section.style.opacity = enabled ? '1' : '0.45';
+    section.querySelectorAll('input').forEach(input => {
+        input.disabled = !enabled;
+    });
+}
+
+function updateAdultSettingsState(root = document) {
+    const enabled = randomSettings.includeNSFW === true;
+    if (root.classList && root.classList.contains('adult-categories-section')) {
+        setAdultSectionEnabled(root, enabled);
+    }
+    root.querySelectorAll('.adult-categories-section').forEach(section => {
+        setAdultSectionEnabled(section, enabled);
+    });
+    root.querySelectorAll('.adult-category-item').forEach(item => {
+        item.style.opacity = enabled ? '1' : '0.45';
+        item.querySelectorAll('input').forEach(input => {
+            input.disabled = !enabled;
+        });
+    });
+}
+
 const PRESET_KEY_MAP = {
-    '默认预设': 'defaultPreset',
+    '自定义': 'customPreset',
     '人物肖像': 'portrait',
-    '全身人物': 'fullBody',
     '风景场景': 'landscape',
     '艺术创作': 'artCreation',
     '太空科幻': 'spaceSciFi',
@@ -1341,8 +1338,7 @@ const PRESET_KEY_MAP = {
     '艺术写真': 'artPhoto',
     '电影海报': 'moviePoster',
     '电商产品': 'ecommerce',
-    '萌宠': 'cutePets',
-    '成人色情': 'adult'
+    '萌宠': 'cutePets'
 };
 
 let extractorSettings = {
@@ -1416,10 +1412,10 @@ let randomSettings = {
         '动物生物.幻想生物': { enabled: false, weight: 1, count: 1 },
         '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
     },
-    adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-    excludedCategories: ['自定义', '灵感套装'],
+    excludedCategories: ['自定义'],
+    adultCategories: cloneAdultCategories(),
     includeNSFW: false,
-    limitTotalTags: true,
+    limitMode: 'fill',
     totalTagsRange: { min: 12, max: 20 }
 };
 
@@ -1520,23 +1516,22 @@ function resetRandomSettings() {
             '动物生物.幻想生物': { enabled: false },
             '动物生物.行为动态': { enabled: false }
         }),
-        adultCategories: { ...ENABLED_ADULT_CATEGORIES },
-        excludedCategories: ['自定义', '灵感套装'],
+        excludedCategories: ['自定义'],
+        adultCategories: cloneAdultCategories(),
         includeNSFW: false,
-        limitTotalTags: true,
+        limitMode: 'fill',
         totalTagsRange: { min: 12, max: 20 }
     };
 }
 
 const randomPresets = {
-    '默认预设': {
+    '自定义': {
         descriptionKey: 'descDefault',
-        icon: '🔄',
+        icon: '✏️',
         color: '#22c55e',
         settings: {
             categories: makeCategories({}),
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 15, max: 25 }
         }
@@ -1609,85 +1604,9 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: false },
                 '动物生物.行为动态': { enabled: false }
             }),
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 12, max: 18 }
-        }
-    },
-    '全身人物': {
-        descriptionKey: 'descFullBody',
-        icon: '🧍',
-        color: '#92400e',
-        settings: {
-            categories: makeCategories({
-                '常规标签.画质': { weight: 4, count: 2 },
-                '常规标签.摄影': { weight: 3 },
-                '常规标签.构图': { weight: 4 },
-                '常规标签.光影': { weight: 3 },
-                '艺术题材.艺术家风格': { weight: 2 },
-                '艺术题材.艺术流派': { enabled: false },
-                '艺术题材.技法形式': { weight: 2 },
-                '艺术题材.媒介与效果': { weight: 2 },
-                '艺术题材.装饰图案': { enabled: false },
-                '艺术题材.色彩与质感': { weight: 3 },
-                '人物类.角色.动漫角色': { enabled: false },
-                '人物类.角色.游戏角色': { enabled: false },
-                '人物类.角色.二次元虚拟偶像': { enabled: false },
-                '人物类.角色.3D动画角色': { enabled: false },
-                '人物类.外貌与特征': { weight: 3, count: 2 },
-                '人物类.人设.职业': { weight: 2 },
-                '人物类.人设.性别/年龄': { weight: 3 },
-                '人物类.人设.胸部': { weight: 2 },
-                '人物类.人设.脸型': { weight: 2 },
-                '人物类.人设.鼻子': { weight: 2 },
-                '人物类.人设.嘴巴': { weight: 2 },
-                '人物类.人设.皮肤': { weight: 2 },
-                '人物类.人设.体型': { weight: 3 },
-                '人物类.人设.眉毛': { weight: 2 },
-                '人物类.人设.头发': { weight: 3 },
-                '人物类.人设.眼睛': { weight: 3 },
-                '人物类.人设.瞳孔': { weight: 2 },
-                '人物类.服饰': { weight: 4, count: 2 },
-                '人物类.服饰.常服': { weight: 3 },
-                '人物类.服饰.泳装': { weight: 2 },
-                '人物类.服饰.运动装': { weight: 2 },
-                '人物类.服饰.内衣': { enabled: false },
-                '人物类.服饰.配饰': { weight: 3 },
-                '人物类.服饰.鞋类': { weight: 2 },
-                '人物类.服饰.睡衣': { enabled: false },
-                '人物类.服饰.帽子': { weight: 2 },
-                '人物类.服饰.制服COS': { weight: 2 },
-                '人物类.服饰.传统服饰': { weight: 2 },
-                '动作/表情.姿态动作': { weight: 4 },
-                '动作/表情.多人互动': { enabled: false },
-                '动作/表情.手部': { weight: 3 },
-                '动作/表情.腿部': { weight: 3 },
-                '动作/表情.眼神': { weight: 2 },
-                '动作/表情.表情': { weight: 3 },
-                '动作/表情.嘴型': { weight: 2 },
-                '道具.翅膀': { weight: 2 },
-                '道具.尾巴': { weight: 2 },
-                '道具.耳朵': { weight: 2 },
-                '道具.角': { weight: 2 },
-                '场景类.光线环境': { weight: 3 },
-                '场景类.情感与氛围': { weight: 3 },
-                '场景类.背景环境': { weight: 3 },
-                '场景类.反射效果': { weight: 2 },
-                '场景类.室外': { weight: 2 },
-                '场景类.城市': { weight: 2 },
-                '场景类.建筑': { weight: 2 },
-                '场景类.室内装饰': { weight: 2 },
-                '场景类.自然景观': { weight: 2 },
-                '场景类.人造景观': { weight: 2 },
-                '动物生物.动物': { enabled: false },
-                '动物生物.幻想生物': { enabled: false },
-                '动物生物.行为动态': { enabled: false }
-            }),
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
-            includeNSFW: false,
-            totalTagsRange: { min: 16, max: 24 }
         }
     },
     '风景场景': {
@@ -1759,8 +1678,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { weight: 2 },
                 '动物生物.行为动态': { weight: 2 }
             }),
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 14, max: 22 }
         }
@@ -1834,8 +1752,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: true, weight: 2, count: 1 },
                 '动物生物.行为动态': { enabled: true, weight: 2, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 14, max: 22 }
         }
@@ -1909,8 +1826,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: true, weight: 2, count: 1 },
                 '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 14, max: 22 }
         }
@@ -1984,8 +1900,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: false, weight: 1, count: 1 },
                 '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 16, max: 24 }
         }
@@ -2059,15 +1974,14 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: false, weight: 1, count: 1 },
                 '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 12, max: 20 }
         }
     },
     '二次元动漫': {
         descriptionKey: 'descAnime',
-        icon: '🎭',
+        icon: '🌸',
         color: '#0d9488',
         settings: {
             categories: {
@@ -2134,8 +2048,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: true, weight: 1, count: 1 },
                 '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 12, max: 20 }
         }
@@ -2209,8 +2122,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: true, weight: 1, count: 1 },
                 '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 14, max: 22 }
         }
@@ -2284,8 +2196,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: true, weight: 3, count: 1 },
                 '动物生物.行为动态': { enabled: true, weight: 2, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 16, max: 26 }
         }
@@ -2359,8 +2270,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: false, weight: 1, count: 1 },
                 '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 16, max: 24 }
         }
@@ -2434,8 +2344,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: false, weight: 1, count: 1 },
                 '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 18, max: 28 }
         }
@@ -2509,8 +2418,7 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: false, weight: 1, count: 1 },
                 '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 10, max: 18 }
         }
@@ -2584,85 +2492,9 @@ const randomPresets = {
                 '动物生物.幻想生物': { enabled: false, weight: 1, count: 1 },
                 '动物生物.行为动态': { enabled: true, weight: 2, count: 1 }
             },
-            adultCategories: { ...DISABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
+            excludedCategories: ['自定义'],
             includeNSFW: false,
             totalTagsRange: { min: 12, max: 20 }
-        }
-    },
-    '成人色情': {
-        descriptionKey: 'descAdult',
-        icon: '🔞',
-        color: '#7c3aed',
-        settings: {
-            categories: {
-                '常规标签.画质': { enabled: true, weight: 3, count: 1 },
-                '常规标签.摄影': { enabled: true, weight: 2, count: 1 },
-                '常规标签.构图': { enabled: true, weight: 2, count: 1 },
-                '常规标签.光影': { enabled: true, weight: 2, count: 1 },
-                '艺术题材.艺术家风格': { enabled: true, weight: 1, count: 1 },
-                '艺术题材.艺术流派': { enabled: false, weight: 1, count: 1 },
-                '艺术题材.技法形式': { enabled: true, weight: 1, count: 1 },
-                '艺术题材.媒介与效果': { enabled: true, weight: 1, count: 1 },
-                '艺术题材.装饰图案': { enabled: false, weight: 1, count: 1 },
-                '艺术题材.色彩与质感': { enabled: true, weight: 1, count: 1 },
-                '人物类.角色.动漫角色': { enabled: false, weight: 1, count: 1 },
-                '人物类.角色.游戏角色': { enabled: false, weight: 1, count: 1 },
-                '人物类.角色.二次元虚拟偶像': { enabled: false, weight: 1, count: 1 },
-                '人物类.角色.3D动画角色': { enabled: false, weight: 1, count: 1 },
-                '人物类.外貌与特征': { enabled: true, weight: 3, count: 2 },
-                '人物类.人设.职业': { enabled: true, weight: 1, count: 1 },
-                '人物类.人设.性别/年龄': { enabled: true, weight: 2, count: 1 },
-                '人物类.人设.胸部': { enabled: true, weight: 3, count: 1 },
-                '人物类.人设.脸型': { enabled: true, weight: 1, count: 1 },
-                '人物类.人设.鼻子': { enabled: true, weight: 1, count: 1 },
-                '人物类.人设.嘴巴': { enabled: true, weight: 2, count: 1 },
-                '人物类.人设.皮肤': { enabled: true, weight: 1, count: 1 },
-                '人物类.人设.体型': { enabled: true, weight: 2, count: 1 },
-                '人物类.人设.眉毛': { enabled: true, weight: 1, count: 1 },
-                '人物类.人设.头发': { enabled: true, weight: 2, count: 1 },
-                '人物类.人设.眼睛': { enabled: true, weight: 2, count: 1 },
-                '人物类.人设.瞳孔': { enabled: true, weight: 1, count: 1 },
-                '人物类.服饰': { enabled: true, weight: 2, count: 1 },
-                '人物类.服饰.常服': { enabled: true, weight: 1, count: 1 },
-                '人物类.服饰.泳装': { enabled: true, weight: 2, count: 1 },
-                '人物类.服饰.运动装': { enabled: true, weight: 1, count: 1 },
-                '人物类.服饰.内衣': { enabled: true, weight: 3, count: 1 },
-                '人物类.服饰.配饰': { enabled: true, weight: 1, count: 1 },
-                '人物类.服饰.鞋类': { enabled: true, weight: 1, count: 1 },
-                '人物类.服饰.睡衣': { enabled: true, weight: 2, count: 1 },
-                '人物类.服饰.帽子': { enabled: false, weight: 1, count: 1 },
-                '人物类.服饰.制服COS': { enabled: true, weight: 2, count: 1 },
-                '人物类.服饰.传统服饰': { enabled: false, weight: 1, count: 1 },
-                '动作/表情.姿态动作': { enabled: true, weight: 3, count: 1 },
-                '动作/表情.多人互动': { enabled: true, weight: 2, count: 1 },
-                '动作/表情.手部': { enabled: true, weight: 2, count: 1 },
-                '动作/表情.腿部': { enabled: true, weight: 2, count: 1 },
-                '动作/表情.眼神': { enabled: true, weight: 2, count: 1 },
-                '动作/表情.表情': { enabled: true, weight: 3, count: 1 },
-                '动作/表情.嘴型': { enabled: true, weight: 2, count: 1 },
-                '道具.翅膀': { enabled: false, weight: 1, count: 1 },
-                '道具.尾巴': { enabled: false, weight: 1, count: 1 },
-                '道具.耳朵': { enabled: false, weight: 1, count: 1 },
-                '道具.角': { enabled: false, weight: 1, count: 1 },
-                '场景类.光线环境': { enabled: true, weight: 2, count: 1 },
-                '场景类.情感与氛围': { enabled: true, weight: 2, count: 1 },
-                '场景类.背景环境': { enabled: true, weight: 1, count: 1 },
-                '场景类.反射效果': { enabled: false, weight: 1, count: 1 },
-                '场景类.室外': { enabled: false, weight: 1, count: 1 },
-                '场景类.城市': { enabled: false, weight: 1, count: 1 },
-                '场景类.建筑': { enabled: false, weight: 1, count: 1 },
-                '场景类.室内装饰': { enabled: true, weight: 2, count: 1 },
-                '场景类.自然景观': { enabled: false, weight: 1, count: 1 },
-                '场景类.人造景观': { enabled: false, weight: 1, count: 1 },
-                '动物生物.动物': { enabled: false, weight: 1, count: 1 },
-                '动物生物.幻想生物': { enabled: false, weight: 1, count: 1 },
-                '动物生物.行为动态': { enabled: false, weight: 1, count: 1 }
-            },
-            adultCategories: { ...ENABLED_ADULT_CATEGORIES },
-            excludedCategories: ['自定义', '灵感套装'],
-            includeNSFW: true,
-            totalTagsRange: { min: 15, max: 25 }
         }
     }
 };
@@ -2690,7 +2522,9 @@ async function openTagSelector(node) {
     tagSelectorDialog.style.display = 'block';
     tagSelectorDialog.classList.remove('zs-overlay-exit');
     tagSelectorDialog.classList.add('zs-overlay-enter');
-    
+
+    requestAnimationFrame(refreshNavRowDividers);
+
     if (tagSelectorDialog.dialogElement) {
         tagSelectorDialog.dialogElement.classList.remove('zs-dialog-exit');
         tagSelectorDialog.dialogElement.classList.add('zs-dialog-enter');
@@ -2722,6 +2556,8 @@ async function loadTagsData() {
         tagsData = getDefaultTagsData();
         window.tagsData = tagsData;
     }
+    clearSearchCache();
+    clearTagsCache();
 }
 
 async function loadCustomTagCategories() {
@@ -2758,6 +2594,9 @@ async function saveCustomTagCategories(categories) {
 
 function convertTagsFormat(rawData) {
     const convertNode = (node, isCustomCategory = false) => {
+        if (Array.isArray(node)) {
+            return node;
+        }
         if (node && typeof node === 'object') {
             
             if (isCustomCategory && node.hasOwnProperty('我的标签')) {
@@ -2823,6 +2662,35 @@ function getDefaultTagsData() {
     return {};
 }
 
+const TARGET_RANGE_MIN = 1;
+const TARGET_RANGE_MAX = 50;
+
+function clampTargetRange(range) {
+    const clamp = (value, fallback) => {
+        const num = parseInt(value, 10);
+        if (!Number.isFinite(num)) return fallback;
+        return Math.max(TARGET_RANGE_MIN, Math.min(TARGET_RANGE_MAX, num));
+    };
+    let min = clamp(range?.min, 15);
+    let max = clamp(range?.max, 25);
+    if (min > max) [min, max] = [max, min];
+    return { min, max };
+}
+
+// 兼容旧的布尔字段 limitTotalTags，统一迁移为三态 limitMode
+function normalizeLimitMode(settings) {
+    if (!settings) return 'fill';
+    if (!settings.limitMode) {
+        settings.limitMode = settings.limitTotalTags === false ? 'none' : 'fill';
+    }
+    if (!['none', 'fill', 'exact'].includes(settings.limitMode)) {
+        settings.limitMode = 'fill';
+    }
+    settings.totalTagsRange = clampTargetRange(settings.totalTagsRange);
+    delete settings.limitTotalTags;
+    return settings.limitMode;
+}
+
 async function loadRandomSettings() {
     try {
         const response = await fetch('/zhiai/random_settings');
@@ -2830,6 +2698,9 @@ async function loadRandomSettings() {
             const data = await response.json();
             if (data) {
                 randomSettings = { ...randomSettings, ...data };
+                normalizeLimitMode(randomSettings);
+                normalizeAdultCategories(randomSettings);
+                ensureInspirationRandomCategories();
                 log('Random settings loaded:', randomSettings);
             }
         }
@@ -2873,99 +2744,120 @@ async function saveRandomSettings() {
     }
 }
 
-function selectWeightedTags(tags, count) {
-    if (!tags || tags.length === 0) return [];
-    const totalWeight = tags.reduce((sum, tag) => sum + (tag.weight || 1), 0);
-    const selected = [];
-    const availableTags = [...tags];
-    
-    for (let i = 0; i < count && availableTags.length > 0; i++) {
-        let random = Math.random() * totalWeight;
-        let cumulative = 0;
-        let selectedIndex = -1;
-        
-        for (let j = 0; j < availableTags.length; j++) {
-            cumulative += availableTags[j].weight || 1;
-            if (random <= cumulative) {
-                selectedIndex = j;
-                break;
-            }
+function isRandomCategoryActive(setting) {
+    if (!setting || setting.enabled !== true) return false;
+    const weight = Math.max(0, Math.min(10, Number(setting.weight) || 0));
+    const count = Math.max(0, Math.min(10, parseInt(setting.count, 10) || 0));
+    return weight > 0 && count > 0;
+}
+
+const INSPIRATION_ADULT_PATH = '灵感套装.成人题材';
+
+function isInspirationAdultPath(path) {
+    return path === INSPIRATION_ADULT_PATH;
+}
+
+function isInspirationAdultBlocked(path) {
+    if (!isInspirationAdultPath(path)) return false;
+    return !adultContentEnabled || randomSettings.includeNSFW !== true;
+}
+
+function ensureInspirationRandomCategories() {
+    if (!randomSettings || typeof randomSettings !== 'object') return;
+    if (!randomSettings.categories) randomSettings.categories = {};
+    const inspiration = tagsData?.['灵感套装'] || window.tagsData?.['灵感套装'];
+    const names = inspiration ? Object.keys(inspiration) : ['智爱精选', 'KOOK精选', '成人题材'];
+    names.forEach(name => {
+        const path = `灵感套装.${name}`;
+        if (!randomSettings.categories[path]) {
+            randomSettings.categories[path] = { enabled: false, weight: 1, count: 1 };
         }
-        
-        if (selectedIndex === -1) selectedIndex = availableTags.length - 1;
-        
-        selected.push(availableTags[selectedIndex]);
-        availableTags.splice(selectedIndex, 1);
-    }
-    
-    return selected;
+    });
 }
 
 function generateRandomCombination() {
     if (!window.tagsData) {
-        alert('标签数据未加载，请稍后再试');
+        alert($t('noTagsData'));
         return;
     }
 
-    const generatedTags = [];
+    let generatedTags = [];
     const usedTags = new Set();
 
     const enabledCategories = Object.keys(randomSettings.categories).filter(
         categoryPath => randomSettings.categories[categoryPath].enabled
     );
 
-    if (randomSettings.includeNSFW && randomSettings.adultCategories) {
-        const enabledAdultCategories = Object.keys(randomSettings.adultCategories).filter(
-            categoryPath => randomSettings.adultCategories[categoryPath].enabled
+    if (randomSettings.includeNSFW && adultContentEnabled) {
+        enabledCategories.push(
+            ...Object.keys(randomSettings.adultCategories || {}).filter(
+                path => randomSettings.adultCategories[path].enabled
+            )
         );
-        enabledCategories.push(...enabledAdultCategories);
     }
 
     if (enabledCategories.length === 0) {
-        alert('请至少启用一个分类');
+        alert($t('noCategoriesEnabled'));
         return;
     }
 
     enabledCategories.forEach(categoryPath => {
-        const setting = randomSettings.categories[categoryPath] || randomSettings.adultCategories[categoryPath];
-        const shouldInclude = Math.random() < (setting.weight / 10);
+        const setting = randomSettings.categories[categoryPath]
+            || randomSettings.adultCategories?.[categoryPath]
+            || { weight: 3, count: 1 };
+        const weight = Math.max(0, Math.min(10, Number(setting.weight) || 0));
+        const count = Math.max(0, Math.min(10, parseInt(setting.count, 10) || 0));
+        if (weight <= 0 || count <= 0) return;
+        if (isInspirationAdultBlocked(categoryPath)) return;
+        if (Math.random() >= weight / 10) return;
 
-        if (shouldInclude) {
-            const tags = getTagsFromCategoryPath(categoryPath);
-            if (tags.length > 0) {
-                const randomTags = getRandomTagsFromArray(tags, setting.count);
-                randomTags.forEach(tag => {
-                    const tagKey = tag.value || tag.display;
-                    if (!usedTags.has(tagKey)) {
-                        usedTags.add(tagKey);
-                        generatedTags.push(tag);
-                    }
-                });
-            }
+        const tags = getTagsFromCategoryPath(categoryPath);
+        if (tags.length > 0) {
+            const randomTags = getRandomTagsFromArray(tags, count);
+            randomTags.forEach(tag => {
+                const tagKey = tag.value || tag.display;
+                if (!usedTags.has(tagKey)) {
+                    usedTags.add(tagKey);
+                    generatedTags.push(tag);
+                }
+            });
         }
     });
 
-    if (randomSettings.limitTotalTags !== false) {
-        const targetCount = Math.floor(
-            Math.random() * (randomSettings.totalTagsRange.max - randomSettings.totalTagsRange.min + 1)
-        ) + randomSettings.totalTagsRange.min;
+    const limitMode = normalizeLimitMode(randomSettings);
+    if (limitMode !== 'none') {
+        const { min, max } = randomSettings.totalTagsRange;
+        const targetCount = Math.floor(Math.random() * (max - min + 1)) + min;
 
         if (generatedTags.length < targetCount) {
-            const allAvailableTags = getAllAvailableTags();
-            const remainingTags = allAvailableTags.filter(tag => {
+            const pool = getTagsFromEnabledCategories();
+            const remainingTags = pool.filter(tag => {
                 const tagKey = tag.value || tag.display;
                 return !usedTags.has(tagKey);
             });
-            
+
             const additionalCount = Math.min(targetCount - generatedTags.length, remainingTags.length);
             const additionalTags = getRandomTagsFromArray(remainingTags, additionalCount);
-            
+
             additionalTags.forEach(tag => {
                 const tagKey = tag.value || tag.display;
                 usedTags.add(tagKey);
                 generatedTags.push(tag);
             });
+        } else if (limitMode === 'exact' && generatedTags.length > targetCount) {
+            const indices = generatedTags.map((_, index) => index);
+            for (let i = indices.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [indices[i], indices[j]] = [indices[j], indices[i]];
+            }
+            const keep = new Set(indices.slice(0, targetCount));
+            generatedTags = generatedTags.filter((_, index) => keep.has(index));
         }
+
+        showToast(
+            $t('generatedCount').replace('{count}', generatedTags.length).replace('{min}', min).replace('{max}', max),
+            'success'
+        );
     }
 
     if (generatedTags.length > 0) {
@@ -3052,48 +2944,32 @@ function extractAllTagsFromObject(obj) {
     return tags;
 }
 
-function getAllAvailableTags() {
+// 补足时只使用已启用分类（含成人开关开启后的成人分类）中的标签
+function getTagsFromEnabledCategories() {
     if (!window.tagsData) return [];
-    
-    const allTags = [];
-    const excludedCategories = randomSettings.excludedCategories;
-    
-    function extractFromCategory(obj, categoryPath = '') {
-        Object.entries(obj).forEach(([key, value]) => {
-            const currentPath = categoryPath ? `${categoryPath}.${key}` : key;
-            
-            let isExcluded = excludedCategories.some(excluded => 
-                currentPath.includes(excluded) || key.includes(excluded)
-            );
-            
-            if (!randomSettings.includeNSFW && (currentPath.includes('NSFW') || key.includes('NSFW'))) {
-                isExcluded = true;
-            }
-            
-            if (!isExcluded) {
-                if (typeof value === 'string') {
-                    allTags.push({
-                        display: key,
-                        value: value,
-                        category: categoryPath || '未分类'
-                    });
-                } else if (typeof value === 'object' && value !== null) {
-                    if (Array.isArray(value)) {
-                        value.forEach(tag => {
-                            if (typeof tag === 'object' && tag.display && tag.value) {
-                                allTags.push(tag);
-                            }
-                        });
-                    } else {
-                        extractFromCategory(value, currentPath);
-                    }
-                }
+
+    const paths = Object.keys(randomSettings.categories || {})
+        .filter(path => isRandomCategoryActive(randomSettings.categories[path]))
+        .filter(path => !isInspirationAdultBlocked(path));
+    if (randomSettings.includeNSFW && adultContentEnabled) {
+        paths.push(
+            ...Object.keys(randomSettings.adultCategories || {})
+                .filter(path => isRandomCategoryActive(randomSettings.adultCategories[path]))
+        );
+    }
+
+    const seen = new Set();
+    const tags = [];
+    paths.forEach(path => {
+        getTagsFromCategoryPath(path).forEach(tag => {
+            const tagKey = tag.value || tag.display;
+            if (!seen.has(tagKey)) {
+                seen.add(tagKey);
+                tags.push(tag);
             }
         });
-    }
-    
-    extractFromCategory(window.tagsData);
-    return allTags;
+    });
+    return tags;
 }
 
 function getRandomTagsFromArray(tags, count) {
@@ -3210,14 +3086,16 @@ function createTagSelectorDialog() {
     })();
 
     const overlay = DOM.div(`position: fixed; inset: 0; background: ${ZT.overlay}; z-index: 10000; display: none; backdrop-filter: ${ZS.blur.panel}; -webkit-backdrop-filter: ${ZS.blur.panel};`);
+    overlay.addEventListener('contextmenu', (event) => event.preventDefault());
 
     const dialog = document.createElement('div');
     const screenHeight = window.innerHeight;
     const screenWidth = window.innerWidth;
     const dialogHeight = Math.min(screenHeight * 0.95, 1000);
     const dialogWidth = dialogHeight * (16 / 9);
-    const finalWidth = Math.min(dialogWidth, screenWidth * 0.95);
-    const finalHeight = finalWidth * (9 / 16);
+    const aspectWidth = Math.min(dialogWidth, screenWidth * 0.95);
+    const finalWidth = Math.min(RANDOM_DIALOG_WIDTH, screenWidth * 0.95);
+    const finalHeight = aspectWidth * (9 / 16);
     const left = (screenWidth - finalWidth) / 2;
     const top = (screenHeight - finalHeight) / 2;
 
@@ -3236,7 +3114,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     titleGroup.appendChild(title);
 
     const closeBtn = document.createElement('button');
-    closeBtn.textContent = '×';
+    closeBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display: block; pointer-events: none;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
 
     applyStyles(closeBtn, {
         ...commonStyles.button.base,
@@ -3252,7 +3130,8 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
         verticalAlign: 'middle',
         position: 'relative',
         top: '0',
-        margin: '0'
+        margin: '0',
+        transition: `background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, transform ${ZM.base} ${ZM.easing}`
     });
     
     const closeBtnNormalStyle = {
@@ -3264,6 +3143,13 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     };
     
     setupButtonHoverEffect(closeBtn, closeBtnNormalStyle, closeBtnHoverStyle);
+
+    closeBtn.addEventListener('mouseenter', () => {
+        closeBtn.style.transform = 'rotate(90deg)';
+    });
+    closeBtn.addEventListener('mouseleave', () => {
+        closeBtn.style.transform = 'rotate(0deg)';
+    });
     
     const closeDialog = () => {
         overlay.classList.remove('zs-overlay-enter');
@@ -3309,15 +3195,21 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
         if (settingsPanel) {
             settingsPanel.remove();
         }
+
+        const categoryPanel = document.getElementById('category-dropdown-panel');
+        if (categoryPanel) {
+            setCategoryDropdownAnchorState(categoryPanel._anchorEl, false);
+            categoryPanel.remove();
+        }
     };
     
     closeBtn.onclick = closeDialog;
 
-    const searchBoxContainer = DOM.div(`display: flex; align-items: center; justify-content: center; flex: 1;`);
+    const searchBoxContainer = DOM.div(`display: flex; align-items: center; justify-content: center; flex: 1; gap: 4px;`);
 
     const closeButtonContainer = DOM.div(`display: flex; align-items: center;`);
 
-    const searchContainer = DOM.div(`display: flex; align-items: center; gap: 6px; height: 26px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; padding: 0 10px; border-radius: ${ZR.pill}; width: 240px; min-width: 240px; max-width: 240px; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`);
+    const searchContainer = DOM.div(`display: flex; align-items: center; gap: 6px; height: 26px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; padding: 0 10px; border-radius: ${ZR.sm}; width: 240px; min-width: 240px; max-width: 240px; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`);
 
     const iconWrapper = DOM.div(`width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; pointer-events: none; color: ${ZT.textDim};`);
     iconWrapper.innerHTML = `
@@ -3354,7 +3246,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
         }
     })();
     const clearSearchBtn = document.createElement('button');
-    clearSearchBtn.textContent = $t('clearSearch');
+    clearSearchBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6.4" y1="6.4" x2="17.6" y2="17.6"/><line x1="17.6" y1="6.4" x2="6.4" y2="17.6"/></svg>';
     clearSearchBtn.title = $t('clearSearchTitle');
 
     applyStyles(clearSearchBtn, {
@@ -3362,12 +3254,14 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
         background: ZT.errorSoft,
         borderColor: ZT.errorBorder,
         color: ZT.error,
-        width: 'auto',
+        width: '18px',
         height: '18px',
-        minWidth: '0',
-        borderRadius: ZR.pill,
-        padding: '0 8px',
+        minWidth: '18px',
+        borderRadius: ZR.sm,
+        padding: '0',
         display: 'none',
+        alignItems: 'center',
+        justifyContent: 'center',
         lineHeight: '1',
         fontWeight: '600',
         fontSize: ZF.micro,
@@ -3390,12 +3284,43 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     
     setupButtonHoverEffect(clearSearchBtn, clearSearchBtnNormalStyle, clearSearchBtnHoverStyle);
 
+    const scopeToggle = DOM.div(`display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; flex-shrink: 0;`);
+    let searchScope = localStorage.getItem('zhiai_tag_search_scope') === 'group' ? 'group' : 'all';
+    const scopeButtons = ['all', 'group'].map((scope) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = scope === 'all' ? $t('searchScopeAll') : $t('searchScopeGroup');
+        btn.title = scope === 'all' ? $t('searchScopeAllTitle') : $t('searchScopeGroupTitle');
+        btn.style.cssText = `border: none; background: transparent; color: ${ZT.textDim}; font-family: ${ZS.font}; font-size: ${ZF.micro}; font-weight: 600; height: 20px; padding: 0 6px; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; white-space: nowrap; line-height: 1;`;
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            if (searchScope === scope) return;
+            searchScope = scope;
+            localStorage.setItem('zhiai_tag_search_scope', scope);
+            if (tagSelectorDialog) tagSelectorDialog.searchScope = scope;
+            applyScopeUI();
+            if (tagSelectorDialog && tagSelectorDialog.activeSearchQuery) {
+                handleSearch(tagSelectorDialog.activeSearchQuery);
+            }
+        };
+        scopeToggle.appendChild(btn);
+        return { scope, btn };
+    });
+    function applyScopeUI() {
+        scopeButtons.forEach(({ scope, btn }) => {
+            const active = scope === searchScope;
+            btn.style.background = active ? ZT.primary : 'transparent';
+            btn.style.color = active ? '#fff' : ZT.textDim;
+        });
+    }
+    applyScopeUI();
+
     searchContainer.addEventListener('click', () => searchInput.focus());
     const baseBorder = `1px solid ${ZT.border}`;
     searchInput.addEventListener('focus', () => {
         searchContainer.style.border = `1px solid ${ZT.primary}`;
         searchContainer.style.boxShadow = 'none';
-        searchContainer.style.outline = `2px solid ${ZT.primaryLight}`;
+        searchContainer.style.outline = 'none';
         searchContainer.style.outlineOffset = '0px';
         searchContainer.style.background = ZT.glassSoft;
         searchInput.classList.add('hide-placeholder');
@@ -3419,11 +3344,17 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
         handleSearch('');
         searchInput.focus();
     };
-    searchInput.addEventListener('input', debounce(() => {
-        const q = searchInput.value.trim();
-        clearSearchBtn.style.display = q ? 'inline-flex' : 'none';
-        handleSearch(q);
-    }, 200));
+    searchInput.addEventListener('input', () => {
+        clearSearchBtn.style.display = searchInput.value.trim() ? 'inline-flex' : 'none';
+    });
+    searchInput.addEventListener('keydown', (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            handleSearch(searchInput.value.trim());
+        }
+    });
+    searchBoxContainer.appendChild(scopeToggle);
     searchContainer.appendChild(iconWrapper);
     searchContainer.appendChild(searchInput);
     searchContainer.appendChild(clearSearchBtn);
@@ -3436,16 +3367,16 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     header.appendChild(closeButtonContainer);
 
 
-    const selectedOverview = DOM.div(`background: ${ZT.glassSunken}; border-bottom: 1px solid ${ZT.border}; display: flex; flex-direction: column; justify-content: center; transition: background ${ZM.base} ${ZM.easing}; min-height: 60px; flex-shrink: 0;`);
+    const selectedOverview = DOM.div(`background: ${ZT.glassSunken}; border-bottom: 1px solid ${ZT.border}; display: flex; flex-direction: column; justify-content: center; transition: background ${ZM.base} ${ZM.easing}; min-height: 60px; flex: 0 1 auto; max-height: 36%; overflow: hidden;`);
 
-    const overviewTitle = DOM.div(`padding: 10px 16px 8px; font-weight: 600; color: ${ZT.textLabel}; font-size: ${ZF.label}; display: flex; justify-content: flex-start; align-items: center; gap: 10px; letter-spacing: 0.02em;`);
+    const overviewTitle = DOM.div(`padding: 10px 16px 8px; font-weight: 600; color: #e2e8f0; font-size: 14px; display: flex; justify-content: flex-start; align-items: center; gap: 10px; letter-spacing: 0.02em;`);
 
     const overviewTitleText = DOM.el('span', `text-align: left; line-height: ${ZF.lhTight};`);
     overviewTitleText.innerHTML = $t('selectedTags');
 
 
     const hintText = document.createElement('span');
-    hintText.style.cssText = `color: ${ZT.textFaint}; font-size: ${ZF.label}; font-weight: 500; font-style: normal;`;
+    hintText.style.cssText = `color: #60a5fa; font-size: 14px; font-weight: 400; font-style: normal;`;
     hintText.textContent = $t('noTagsSelected');
 
     const selectedCount = document.createElement('span');
@@ -3456,7 +3387,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     overviewTitle.appendChild(hintText);
     overviewTitle.appendChild(selectedCount);
 
-    const selectedTagsList = DOM.div(`display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px 16px; overflow-y: auto; max-height: 340px; display: none; scrollbar-width: thin; scrollbar-color: ${ZT.scrollThumb} transparent;`);
+    const selectedTagsList = DOM.div(`display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 0 16px 12px 16px; flex: 1 1 auto; min-height: 0; overflow-y: auto; max-height: 340px; display: none; scrollbar-width: thin; scrollbar-color: ${ZT.scrollThumb} transparent;`);
     
     const scrollbarStyle = document.createElement('style');
     scrollbarStyle.textContent = `
@@ -3487,15 +3418,15 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
 
     const content = DOM.div(`flex: 1; display: flex; overflow: hidden; background: ${ZT.surface};`);
 
-    const categoryList = DOM.div(`width: 128px; min-width: 128px; max-width: 128px; background: ${ZT.glassSunken}; overflow-y: auto; border-right: 1px solid ${ZT.border};`);
+    const categoryList = DOM.div(`flex: 0 0 128px; width: 128px; min-width: 128px; max-width: 128px; background: #0A1B33; overflow-y: auto; border-right: 1px solid rgba(96, 165, 250, 0.30);`);
 
-    const rightPanel = DOM.div(`flex: 1; display: flex; flex-direction: column; min-width: 0;`);
+    const rightPanel = DOM.div(`flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden;`);
 
-    const subCategoryTabs = DOM.div(`background: ${ZT.glassSunken}; display: flex; flex-wrap: wrap; overflow: visible; min-height: 40px; border-bottom: 1px solid ${ZT.border};`);
+    const subCategoryTabs = DOM.div(`background: #3b82f60a; display: flex; flex-wrap: wrap; overflow: visible; min-height: 40px; border-bottom: 1px solid ${ZT.border};`);
 
-    const subSubCategoryTabs = DOM.div(`background: ${ZT.base}; display: none; flex-wrap: wrap; overflow: visible; min-height: 36px; border-bottom: 1px solid ${ZT.border};`);
+    const subSubCategoryTabs = DOM.div(`background: rgba(59, 130, 246, 0.15); display: none; flex-wrap: wrap; overflow: visible; min-height: 36px; border-bottom: 1px solid ${ZT.border};`);
 
-    const subSubSubCategoryTabs = DOM.div(`background: ${ZT.base}; display: none; flex-wrap: wrap; overflow: visible; min-height: 32px; border-bottom: 1px solid ${ZT.border};`);
+    const subSubSubCategoryTabs = DOM.div(`background: rgba(59, 130, 246, 0.30); display: none; flex-wrap: wrap; overflow: visible; min-height: 32px; border-bottom: 1px solid ${ZT.border};`);
 
     const tagContent = DOM.div(`flex: 1; padding: 12px; overflow-y: auto; background: ${ZT.surface};`);
 
@@ -3968,15 +3899,15 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     const characterFetchBtn = document.createElement('button');
     characterFetchBtn.id = 'character-fetch-btn';
     characterFetchBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('characterFetchBtn')}</span>`;
-    characterFetchBtn.style.cssText = `background: ${ZS.action.neutral}; border: 1px solid ${ZS.action.neutral}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; display: none;`;
+    characterFetchBtn.style.cssText = `background: ${ZS.action.primary}; border: 1px solid ${ZS.action.primary}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; display: none;`;
     characterFetchBtn.addEventListener('mouseenter', () => {
-        characterFetchBtn.style.background = ZS.action.neutralHover;
-        characterFetchBtn.style.borderColor = ZS.action.neutralHover;
+        characterFetchBtn.style.background = ZS.action.primaryHover;
+        characterFetchBtn.style.borderColor = ZS.action.primaryHover;
         characterFetchBtn.style.boxShadow = ZS.shadow.control;
     });
     characterFetchBtn.addEventListener('mouseleave', () => {
-        characterFetchBtn.style.background = ZS.action.neutral;
-        characterFetchBtn.style.borderColor = ZS.action.neutral;
+        characterFetchBtn.style.background = ZS.action.primary;
+        characterFetchBtn.style.borderColor = ZS.action.primary;
         characterFetchBtn.style.boxShadow = 'none';
     });
 
@@ -3985,23 +3916,48 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     characterAddBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('characterAddToTags')}</span>`;
     characterAddBtn.style.cssText = `background: ${ZS.action.success}; border: 1px solid ${ZS.action.success}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; display: none;`;
     characterAddBtn.addEventListener('mouseenter', () => {
+        if (characterAddBtn.disabled) return;
         characterAddBtn.style.background = ZS.action.successHover;
         characterAddBtn.style.borderColor = ZS.action.successHover;
         characterAddBtn.style.boxShadow = ZS.shadow.control;
     });
     characterAddBtn.addEventListener('mouseleave', () => {
+        if (characterAddBtn.disabled) return;
         characterAddBtn.style.background = ZS.action.success;
         characterAddBtn.style.borderColor = ZS.action.success;
         characterAddBtn.style.boxShadow = 'none';
     });
+
+    const setCharacterAddEnabled = (enabled) => {
+        characterAddBtn.disabled = !enabled;
+        characterAddBtn.style.opacity = enabled ? '1' : '0.5';
+        characterAddBtn.style.cursor = enabled ? 'pointer' : 'not-allowed';
+    };
 
     clearButtonContainer.appendChild(quickRandomBtn);
     clearButtonContainer.appendChild(restoreBtn);
     clearButtonContainer.appendChild(clearBtn);
     clearButtonContainer.appendChild(characterFetchBtn);
     clearButtonContainer.appendChild(characterAddBtn);
+    const tagCountBar = DOM.div(`margin-left: auto; display: none; align-items: center; gap: 7px; padding: 4px 10px; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-size: ${ZF.micro}; font-weight: 600; line-height: 1.5; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.01em;`);
+
+    const tagCountPageEl = document.createElement('span');
+
+    const tagCountSepEl = document.createElement('span');
+    tagCountSepEl.textContent = '/';
+    tagCountSepEl.style.cssText = `color: ${ZT.borderHi}; font-weight: 400; display: none;`;
+
+    const tagCountTotalEl = document.createElement('span');
+    tagCountTotalEl.style.display = 'none';
+
+    tagCountBar.appendChild(tagCountPageEl);
+    tagCountBar.appendChild(tagCountSepEl);
+    tagCountBar.appendChild(tagCountTotalEl);
+
     footer.appendChild(rightButtonsSection);
     footer.appendChild(clearButtonContainer);
+    footer.appendChild(tagCountBar);
+    rightPanel.appendChild(selectedOverview);
     rightPanel.appendChild(subCategoryTabs);
     rightPanel.appendChild(subSubCategoryTabs);
     rightPanel.appendChild(subSubSubCategoryTabs);
@@ -4009,13 +3965,13 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     content.appendChild(categoryList);
     content.appendChild(rightPanel);
     dialog.appendChild(header);
-    dialog.appendChild(selectedOverview);
     dialog.appendChild(content);
     dialog.appendChild(footer);
     overlay.appendChild(dialog);
 
     tagSelectorDialog = overlay;
     tagSelectorDialog.dialogElement = dialog;
+    tagSelectorDialog.footerElement = footer;
     tagSelectorDialog.closeDialog = closeDialog;
     tagSelectorDialog.clearButtonContainer = clearButtonContainer;
     tagSelectorDialog.clearBtn = clearBtn;
@@ -4033,7 +3989,12 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     tagSelectorDialog.selectedCount = selectedCount;
     tagSelectorDialog.selectedTagsList = selectedTagsList;
     tagSelectorDialog.hintText = hintText;
+    tagSelectorDialog.tagCountBar = tagCountBar;
+    tagSelectorDialog.tagCountPageEl = tagCountPageEl;
+    tagSelectorDialog.tagCountSepEl = tagCountSepEl;
+    tagSelectorDialog.tagCountTotalEl = tagCountTotalEl;
     tagSelectorDialog.searchInput = searchInput;
+    tagSelectorDialog.searchScope = searchScope;
     tagSelectorDialog.searchContainer = searchContainer;
     tagSelectorDialog.titleElement = title;
     tagSelectorDialog.activeCategory = null;
@@ -4109,6 +4070,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
                 }
                 if (tagSelectorDialog.characterEmptyState) tagSelectorDialog.characterEmptyState.style.display = 'none';
                 characterAddBtn.style.display = 'block';
+                setCharacterAddEnabled(true);
                 
                 if (tagSelectorDialog.characterMessageArea) {
                     tagSelectorDialog.characterMessageArea.innerHTML = '<span>✓</span> ' + $t('characterFetchSuccess');
@@ -5138,14 +5100,22 @@ function showSettingsDropdown(anchorEl) {
 
     const panel = document.createElement('div');
     panel.id = 'settings-dropdown-panel';
-    panel.style.cssText = `position: fixed; background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 12px; width: 320px; color: ${ZT.text}; box-shadow: ${ZS.shadow.panel}; backdrop-filter: ${ZS.blur.control}; z-index: 10001; display: flex; flex-direction: column; overflow: hidden; gap: 8px;`;
+    panel.style.cssText = `position: fixed; background: linear-gradient(180deg, rgba(59, 130, 246, 0.26), rgba(59, 130, 246, 0.08) 28px, transparent 28px), ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 6px 12px 10px; width: 320px; color: ${ZT.text}; box-shadow: 0 8px 20px rgba(2, 6, 23, 0.86), 0 2px 6px rgba(2, 6, 23, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.07); backdrop-filter: ${ZS.blur.control}; z-index: 10001; display: flex; flex-direction: column; overflow: hidden; gap: 6px;`;
 
     const rect = anchorEl.getBoundingClientRect();
     panel.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
     panel.style.left = rect.left + 'px';
 
-    const header = DOM.div(`font-size: ${ZF.title}; font-weight: 600; color: ${ZT.textBright}; margin-bottom: 2px; text-align: left;`);
-    header.textContent = $t('nodeSettings');
+    const header = DOM.div(`height: 18px; margin: 0 0 2px 0; padding: 0; display: flex; align-items: center; justify-content: flex-start; gap: 6px; font-size: ${ZF.title}; font-weight: 600; color: ${ZT.textBright}; text-align: left;`);
+
+    const headerIcon = createTitleIconSvg(EXTRACTOR_GEAR_ICON_SVG);
+    headerIcon.style.cssText = 'display: inline-flex; align-items: center; justify-content: center; flex: none; color: inherit; opacity: 0.85;';
+
+    const headerText = DOM.span('');
+    headerText.textContent = $t('nodeSettings');
+
+    header.appendChild(headerIcon);
+    header.appendChild(headerText);
     panel.appendChild(header);
 
     const nodeSettings = loadNodeSettings();
@@ -5218,6 +5188,20 @@ function showSettingsDropdown(anchorEl) {
                 adultContentEnabled = false;
                 adultContentUnlocked = false;
                 adultUnlockTimestamp = 0;
+                if (randomSettings.includeNSFW) {
+                    randomSettings.includeNSFW = false;
+                    saveRandomSettings();
+                }
+                const inspirationAdult = randomSettings.categories?.[INSPIRATION_ADULT_PATH];
+                if (inspirationAdult && inspirationAdult.enabled) {
+                    inspirationAdult.enabled = false;
+                    saveRandomSettings();
+                }
+                document.querySelectorAll('.zhiai-nsfw-toggle').forEach(toggle => {
+                    if (!toggle.checked) return;
+                    toggle.checked = false;
+                    toggle.dispatchEvent(new Event('change'));
+                });
                 updateWindowAdultStatus();
                 saveAdultContentSettings();
                 initializeCategoryList();
@@ -5274,6 +5258,20 @@ function createAdultToggleButton() {
                 adultContentEnabled = false;
                 adultContentUnlocked = false;
                 adultUnlockTimestamp = 0;
+                if (randomSettings.includeNSFW) {
+                    randomSettings.includeNSFW = false;
+                    saveRandomSettings();
+                }
+                const inspirationAdult = randomSettings.categories?.[INSPIRATION_ADULT_PATH];
+                if (inspirationAdult && inspirationAdult.enabled) {
+                    inspirationAdult.enabled = false;
+                    saveRandomSettings();
+                }
+                document.querySelectorAll('.zhiai-nsfw-toggle').forEach(toggle => {
+                    if (!toggle.checked) return;
+                    toggle.checked = false;
+                    toggle.dispatchEvent(new Event('change'));
+                });
                 updateWindowAdultStatus();
                 saveAdultContentSettings();
                 updateAdultToggleUI(titleIcon, title, button, buttonText, wrapper);
@@ -5321,10 +5319,27 @@ function updateAdultToggleUI(titleIcon, title, button, buttonText, wrapper) {
     }
 }
 
+const EXTRACTOR_HEADER_ICON_SVG = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>';
+const EXTRACTOR_GEAR_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+const EXTRACTOR_DOC_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+
+function extractorSectionTitleHtml(svg, text) {
+    return `<span style="display: inline-flex; align-items: center; color: inherit;">${svg}</span>${text}`;
+}
+
 let characterExtractorPanel = null;
 
 async function showCharacterExtractor() {
     await loadExtractorSettings();
+
+    restoreDialogWidth(tagSelectorDialog);
+    hideTagCountInfo();
+
+    if (tagSelectorDialog.clearButtonContainer) {
+        tagSelectorDialog.clearButtonContainer.style.left = 'auto';
+        tagSelectorDialog.clearButtonContainer.style.right = '16px';
+        tagSelectorDialog.clearButtonContainer.style.transform = 'translateY(-50%)';
+    }
 
     const subCategoryTabs = tagSelectorDialog.subCategoryTabs;
     subCategoryTabs.innerHTML = '';
@@ -5361,7 +5376,10 @@ async function showCharacterExtractor() {
         tagSelectorDialog.characterFetchBtn.style.display = 'block';
     }
     if (tagSelectorDialog.characterAddBtn) {
-        tagSelectorDialog.characterAddBtn.style.display = 'none';
+        tagSelectorDialog.characterAddBtn.style.display = 'block';
+        tagSelectorDialog.characterAddBtn.disabled = !tagSelectorDialog.lastFetchedPrompt;
+        tagSelectorDialog.characterAddBtn.style.opacity = tagSelectorDialog.lastFetchedPrompt ? '1' : '0.5';
+        tagSelectorDialog.characterAddBtn.style.cursor = tagSelectorDialog.lastFetchedPrompt ? 'pointer' : 'not-allowed';
     }
 
     tagSelectorDialog.selectedOverview.classList.add('character-extractor-mode');
@@ -5396,14 +5414,14 @@ async function showCharacterExtractor() {
             flex-direction: row;
             justify-content: flex-start;
             align-items: center;
-            background: linear-gradient(135deg, #475569 0%, #334155 100%);
+            background: #0D1426;
             border-radius: 0;
             z-index: 10;
-            padding: 8px 16px;
-            gap: 12px;
+            padding: 10px 16px 8px;
+            gap: 10px;
         `;
 
-        const overviewTitleText = DOM.el('span', `text-align: left; line-height: 1.2; margin-left: 5px; font-weight: 600; color: #e2e8f0;`);
+        const overviewTitleText = DOM.el('span', `text-align: left; line-height: ${ZF.lhTight}; font-size: 14px; font-weight: 600; color: #e2e8f0; letter-spacing: 0.02em;`);
         overviewTitleText.innerHTML = $t('selectedTags');
 
         const hintText = document.createElement('span');
@@ -5451,8 +5469,8 @@ async function showCharacterExtractor() {
     `;
 
     const icon = document.createElement('div');
-    icon.innerHTML = '🎭';
-    icon.style.cssText = 'font-size: 32px;';
+    icon.innerHTML = EXTRACTOR_HEADER_ICON_SVG;
+    icon.style.cssText = `display: flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; box-sizing: border-box; border-radius: ${ZR.md}; overflow: hidden; color: ${ZT.primaryLight}; border: 1px solid ${ZT.borderHi}; background: radial-gradient(circle at 50% 42%, rgba(96, 165, 250, 0.34), rgba(59, 130, 246, 0.12) 62%, rgba(9, 17, 32, 0.55)); box-shadow: inset 0 0 12px rgba(96, 165, 250, 0.18);`;
 
     const titleContainer = document.createElement('div');
     titleContainer.style.cssText = 'flex: 1;';
@@ -5468,28 +5486,8 @@ async function showCharacterExtractor() {
     titleContainer.appendChild(title);
     titleContainer.appendChild(desc);
 
-    const creditSection = document.createElement('div');
-    creditSection.style.cssText = `
-        margin-left: auto;
-        padding: 10px 14px;
-        background: rgba(59,130,246,0.08);
-        border: 1px solid rgba(59,130,246,0.2);
-        border-radius: 8px;
-        font-size: 13px;
-        color: #94a3b8;
-        text-align: center;
-        line-height: 1.5;
-        white-space: nowrap;
-    `;
-    creditSection.innerHTML = `
-        <div>${$t('inspirationSource')}</div>
-        <a href="https://github.com/ComfyuiGY/CosplayPromptNode" target="_blank" style="color: #60a5fa; text-decoration: none; font-weight: 500; transition: color 0.2s ease;" onmouseover="this.style.color='#3b82f6'" onmouseout="this.style.color='#60a5fa'">CosplayPromptNode</a>
-        <div style="font-size: 12px;">${$t('thanksToAuthor')}</div>
-    `;
-
     headerSection.appendChild(icon);
     headerSection.appendChild(titleContainer);
-    headerSection.appendChild(creditSection);
     characterExtractorPanel.appendChild(headerSection);
 
     const mainContent = document.createElement('div');
@@ -5512,7 +5510,7 @@ async function showCharacterExtractor() {
 
     const settingsTitle = document.createElement('div');
     settingsTitle.style.cssText = 'color: #e2e8f0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px;';
-    settingsTitle.innerHTML = `<span>⚙️</span> ${$t('extractorSettings')}`;
+    settingsTitle.innerHTML = extractorSectionTitleHtml(EXTRACTOR_GEAR_ICON_SVG, $t('extractorSettings'));
     leftPanel.appendChild(settingsTitle);
 
     const form = document.createElement('div');
@@ -5665,7 +5663,7 @@ async function showCharacterExtractor() {
 
     const previewTitle = document.createElement('div');
     previewTitle.style.cssText = 'color: #e2e8f0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px;';
-    previewTitle.innerHTML = `<span>📄</span> ${$t('characterResult')}`;
+    previewTitle.innerHTML = extractorSectionTitleHtml(EXTRACTOR_DOC_ICON_SVG, $t('characterResult'));
     rightPanel.appendChild(previewTitle);
 
     const resultContainer = document.createElement('div');
@@ -5691,7 +5689,7 @@ async function showCharacterExtractor() {
     `;
 
     const historyHeader = document.createElement('div');
-    historyHeader.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
+    historyHeader.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid rgba(59,130,246,0.3);';
 
     const historyTitle = document.createElement('div');
     historyTitle.style.cssText = 'color: #94a3b8; font-size: 12px; font-weight: 500;';
@@ -5700,31 +5698,29 @@ async function showCharacterExtractor() {
     const clearAllBtn = document.createElement('button');
     clearAllBtn.textContent = $t('clearAllHistory');
     clearAllBtn.style.cssText = `
-        background: #991b1b;
-        border: 1px solid #991b1b;
+        background: ${ZS.action.danger};
+        border: 1px solid ${ZS.action.danger};
         border-radius: 4px;
         color: #ffffff;
         font-size: 11px;
         font-weight: 500;
         padding: 4px 8px;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: background 0.2s ease, border-color 0.2s ease;
         display: flex;
         align-items: center;
         justify-content: center;
         line-height: 1;
         margin-left: auto;
-        margin-right: 28px;
+        margin-right: 4px;
     `;
     clearAllBtn.onmouseenter = () => {
-        clearAllBtn.style.background = '#b91c1c';
-        clearAllBtn.style.borderColor = '#b91c1c';
-        clearAllBtn.style.transform = 'scale(1.02)';
+        clearAllBtn.style.background = ZS.action.dangerHover;
+        clearAllBtn.style.borderColor = ZS.action.dangerHover;
     };
     clearAllBtn.onmouseleave = () => {
-        clearAllBtn.style.background = '#991b1b';
-        clearAllBtn.style.borderColor = '#991b1b';
-        clearAllBtn.style.transform = 'scale(1)';
+        clearAllBtn.style.background = ZS.action.danger;
+        clearAllBtn.style.borderColor = ZS.action.danger;
     };
     clearAllBtn.onclick = () => {
         if (tagSelectorDialog.characterHistory && tagSelectorDialog.characterHistory.length > 0) {
@@ -5853,6 +5849,7 @@ function updateCharacterHistoryList() {
     tagSelectorDialog.characterHistory.forEach((item, index) => {
         const historyItem = document.createElement('div');
         historyItem.style.cssText = `
+            position: relative;
             padding: 8px 12px;
             background: rgba(59,130,246,0.1);
             border: 1px solid rgba(59,130,246,0.2);
@@ -5870,7 +5867,7 @@ function updateCharacterHistoryList() {
 
         const promptPreview = document.createElement('span');
         promptPreview.style.cssText = 'color: #94a3b8; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;';
-        promptPreview.textContent = item.prompt.substring(0, 50) + (item.prompt.length > 50 ? '...' : '');
+        promptPreview.textContent = item.prompt;
 
         const saveBtnContainer = document.createElement('div');
         saveBtnContainer.style.cssText = 'position: relative; display: inline-block;';
@@ -5878,10 +5875,10 @@ function updateCharacterHistoryList() {
         const saveBtn = document.createElement('button');
         saveBtn.innerHTML = '💾';
         saveBtn.style.cssText = `
-            background: rgba(34,197,94,0.2);
-            border: 1px solid rgba(34,197,94,0.4);
+            background: ${ZS.action.primary};
+            border: 1px solid ${ZS.action.primary};
             border-radius: 6px;
-            color: #22c55e;
+            color: #fff;
             font-size: 12px;
             width: 24px;
             height: 24px;
@@ -5924,7 +5921,7 @@ function updateCharacterHistoryList() {
             height: 0;
             border-left: 5px solid transparent;
             border-right: 5px solid transparent;
-            border-top: 5px solid rgba(59,130,246,0.4);
+            border-top: 5px solid #3B82F6;
         `;
         tooltip.appendChild(tooltipArrow);
 
@@ -5943,8 +5940,8 @@ function updateCharacterHistoryList() {
         let tooltipTimeout = null;
 
         saveBtn.onmouseenter = () => {
-            saveBtn.style.background = 'rgba(34,197,94,0.4)';
-            saveBtn.style.borderColor = 'rgba(34,197,94,0.6)';
+            saveBtn.style.background = ZS.action.primaryHover;
+            saveBtn.style.borderColor = ZS.action.primaryHover;
             tooltipTimeout = setTimeout(() => {
                 updateTooltipPosition();
                 tooltip.style.visibility = 'visible';
@@ -5952,8 +5949,8 @@ function updateCharacterHistoryList() {
             }, 800);
         };
         saveBtn.onmouseleave = () => {
-            saveBtn.style.background = 'rgba(34,197,94,0.2)';
-            saveBtn.style.borderColor = 'rgba(34,197,94,0.4)';
+            saveBtn.style.background = ZS.action.primary;
+            saveBtn.style.borderColor = ZS.action.primary;
             if (tooltipTimeout) {
                 clearTimeout(tooltipTimeout);
                 tooltipTimeout = null;
@@ -5976,10 +5973,10 @@ function updateCharacterHistoryList() {
         const deleteBtn = document.createElement('button');
         deleteBtn.innerHTML = '🗑️';
         deleteBtn.style.cssText = `
-            background: rgba(239,68,68,0.2);
-            border: 1px solid rgba(239,68,68,0.4);
+            background: ${ZS.action.danger};
+            border: 1px solid ${ZS.action.danger};
             border-radius: 6px;
-            color: #ef4444;
+            color: #fff;
             font-size: 13px;
             width: 24px;
             height: 24px;
@@ -6022,7 +6019,7 @@ function updateCharacterHistoryList() {
             height: 0;
             border-left: 5px solid transparent;
             border-right: 5px solid transparent;
-            border-top: 5px solid rgba(59,130,246,0.4);
+            border-top: 5px solid #3B82F6;
         `;
         deleteTooltip.appendChild(deleteTooltipArrow);
         document.body.appendChild(deleteTooltip);
@@ -6040,8 +6037,8 @@ function updateCharacterHistoryList() {
         let deleteTooltipTimeout = null;
 
         deleteBtn.onmouseenter = () => {
-            deleteBtn.style.background = 'rgba(239,68,68,0.4)';
-            deleteBtn.style.borderColor = 'rgba(239,68,68,0.6)';
+            deleteBtn.style.background = ZS.action.dangerHover;
+            deleteBtn.style.borderColor = ZS.action.dangerHover;
             deleteTooltipTimeout = setTimeout(() => {
                 updateDeleteTooltipPosition();
                 deleteTooltip.style.visibility = 'visible';
@@ -6049,8 +6046,8 @@ function updateCharacterHistoryList() {
             }, 800);
         };
         deleteBtn.onmouseleave = () => {
-            deleteBtn.style.background = 'rgba(239,68,68,0.2)';
-            deleteBtn.style.borderColor = 'rgba(239,68,68,0.4)';
+            deleteBtn.style.background = ZS.action.danger;
+            deleteBtn.style.borderColor = ZS.action.danger;
             if (deleteTooltipTimeout) {
                 clearTimeout(deleteTooltipTimeout);
                 deleteTooltipTimeout = null;
@@ -6076,7 +6073,7 @@ function updateCharacterHistoryList() {
         };
 
         const btnContainer = document.createElement('div');
-        btnContainer.style.cssText = 'display: flex; gap: 4px; flex-shrink: 0;';
+        btnContainer.style.cssText = 'position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; flex-shrink: 0; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;';
         btnContainer.appendChild(saveBtnContainer);
         btnContainer.appendChild(deleteBtnContainer);
 
@@ -6087,9 +6084,13 @@ function updateCharacterHistoryList() {
         historyItem.onmouseenter = () => {
             historyItem.style.background = 'rgba(59,130,246,0.2)';
             historyItem.style.borderColor = 'rgba(59,130,246,0.4)';
+            btnContainer.style.opacity = '1';
+            btnContainer.style.pointerEvents = 'auto';
         };
 
         historyItem.onmouseleave = () => {
+            btnContainer.style.opacity = '0';
+            btnContainer.style.pointerEvents = 'none';
             if (tagSelectorDialog.lastFetchedPrompt === item.prompt) {
                 historyItem.style.borderColor = '#3b82f6';
                 historyItem.style.background = 'rgba(59,130,246,0.25)';
@@ -6107,6 +6108,12 @@ function updateCharacterHistoryList() {
             }
             if (tagSelectorDialog.characterEmptyState) {
                 tagSelectorDialog.characterEmptyState.style.display = 'none';
+            }
+            if (tagSelectorDialog.characterAddBtn) {
+                tagSelectorDialog.characterAddBtn.style.display = 'block';
+                tagSelectorDialog.characterAddBtn.disabled = false;
+                tagSelectorDialog.characterAddBtn.style.opacity = '1';
+                tagSelectorDialog.characterAddBtn.style.cursor = 'pointer';
             }
 
             historyList.querySelectorAll('div').forEach(el => {
@@ -6135,6 +6142,11 @@ function restoreSelectedTagsOverview() {
         
         if (tagSelectorDialog.characterExtractorHint) {
             tagSelectorDialog.characterExtractorHint.style.display = 'none';
+        }
+        if (tagSelectorDialog.clearButtonContainer) {
+            tagSelectorDialog.clearButtonContainer.style.left = '50%';
+            tagSelectorDialog.clearButtonContainer.style.right = 'auto';
+            tagSelectorDialog.clearButtonContainer.style.transform = 'translate(-50%, -50%)';
         }
         if (tagSelectorDialog.characterFetchBtn) {
             tagSelectorDialog.characterFetchBtn.style.display = 'none';
@@ -6185,7 +6197,7 @@ function initializeCategoryList() {
         allCategories = allCategories.filter(cat => cat !== '涩影湿' && cat !== '角色提取器');
     }
     
-    const customOrder = ['常规标签', '艺术题材', '人物类', '动物生物', '场景类', '涩影湿', '随机标签', '灵感套装', '自定义', '角色提取器'];
+    const customOrder = ['常规标签', '艺术题材', '人物类', '动物生物', '场景类', '涩影湿', '随机标签', '灵感套装', '角色提取器', '自定义'];
     allCategories.sort((a, b) => {
         const aIndex = customOrder.indexOf(a);
         const bIndex = customOrder.indexOf(b);
@@ -6238,11 +6250,17 @@ function initializeCategoryList() {
         };
 
         scrollContainer.appendChild(categoryItem);
+
+        if (category === '随机标签') {
+            const divider = DOM.div(`height: 1px; background: ${ZT.border}; margin: 6px 12px; flex-shrink: 0;`);
+            scrollContainer.appendChild(divider);
+        }
     });
 
     categoriesContainer.appendChild(scrollContainer);
 
-    const settingsBtn = DOM.div(`margin: auto 8px 10px; height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; padding: 0 10px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`);
+    const settingsBtn = DOM.div(`margin: 0 8px 0 0; height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; cursor: pointer; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; padding: 0 10px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`);
+    settingsBtn.id = 'zhiai-category-settings-btn';
 
     const settingsBtnIcon = document.createElement('span');
     settingsBtnIcon.style.cssText = `display: flex; align-items: center; justify-content: center; color: ${ZT.textDim};`;
@@ -6260,7 +6278,7 @@ function initializeCategoryList() {
         settingsBtnText.style.color = ZT.textBright;
     };
     settingsBtn.onmouseleave = () => {
-        settingsBtn.style.background = ZT.glassSunken;
+        settingsBtn.style.background = ZT.glassSoft;
         settingsBtn.style.borderColor = ZT.border;
         settingsBtnText.style.color = ZT.textDim;
     };
@@ -6273,7 +6291,16 @@ function initializeCategoryList() {
         }
     };
 
-    categoriesContainer.appendChild(settingsBtn);
+    const footer = tagSelectorDialog.footerElement;
+    if (footer) {
+        const existingSettingsBtn = footer.querySelector('#zhiai-category-settings-btn');
+        if (existingSettingsBtn) {
+            existingSettingsBtn.remove();
+        }
+        footer.insertBefore(settingsBtn, footer.firstChild);
+    } else {
+        categoriesContainer.appendChild(settingsBtn);
+    }
 
     categoryList.appendChild(categoriesContainer);
 
@@ -7048,11 +7075,14 @@ function restoreSubCategories(category, savedState) {
         }
     }
 
+    applyNavRowDividers(subCategoryTabs);
     updateCategoryRedDots();
 }
 
 function showSubCategories(category) {
+    restoreDialogWidth(tagSelectorDialog);
     restoreSelectedTagsOverview();
+    hideTagCountInfo();
     
     const subCategoryTabs = tagSelectorDialog.subCategoryTabs;
     subCategoryTabs.innerHTML = '';
@@ -7153,11 +7183,13 @@ function showSubCategories(category) {
             tab.click();
         }
     });
-    
+
+    applyNavRowDividers(subCategoryTabs);
     updateCategoryRedDots();
 }
 
 function showSubSubCategories(category, subCategory) {
+    hideTagCountInfo();
     if (tagSelectorDialog.selectedTagsList && tagSelectorDialog.hintText && tagSelectorDialog.selectedCount) {
         tagSelectorDialog.hintText.textContent = $t('noTagsSelected');
         if (selectedTags.size > 0) {
@@ -7230,7 +7262,8 @@ function showSubSubCategories(category, subCategory) {
             tab.click();
         }
     });
-    
+
+    applyNavRowDividers(subSubCategoryTabs);
     updateCategoryRedDots();
 }
 
@@ -7238,6 +7271,7 @@ function showSubSubSubCategories(category, subCategory, subSubCategory) {
     const el = tagSelectorDialog.subSubSubCategoryTabs;
     if (!el) return;
 
+    hideTagCountInfo();
     el.innerHTML = '';
     el.style.display = 'flex';
 
@@ -7285,7 +7319,8 @@ function showSubSubSubCategories(category, subCategory, subSubCategory) {
         el.appendChild(tab);
         if (index === 0) tab.click();
     });
-    
+
+    applyNavRowDividers(el);
     updateCategoryRedDots();
 }
 
@@ -7371,6 +7406,8 @@ function refreshAllTagDisplays() {
     if (tagSelectorDialog.hintText) {
         tagSelectorDialog.hintText.textContent = $t('noTagsSelected');
     }
+
+    refreshTagCountInfo();
     
     if (tagSelectorDialog.characterExtractorHint) {
         const spans = tagSelectorDialog.characterExtractorHint.querySelectorAll('span');
@@ -7387,10 +7424,10 @@ function refreshAllTagDisplays() {
         tagSelectorDialog.characterExtractorDesc.textContent = $t('characterExtractorDesc');
     }
     if (tagSelectorDialog.characterExtractorSettingsTitle) {
-        tagSelectorDialog.characterExtractorSettingsTitle.innerHTML = `<span>⚙️</span> ${$t('extractorSettings')}`;
+        tagSelectorDialog.characterExtractorSettingsTitle.innerHTML = extractorSectionTitleHtml(EXTRACTOR_GEAR_ICON_SVG, $t('extractorSettings'));
     }
     if (tagSelectorDialog.characterExtractorPreviewTitle) {
-        tagSelectorDialog.characterExtractorPreviewTitle.innerHTML = `<span>📄</span> ${$t('characterResult')}`;
+        tagSelectorDialog.characterExtractorPreviewTitle.innerHTML = extractorSectionTitleHtml(EXTRACTOR_DOC_ICON_SVG, $t('characterResult'));
     }
     if (tagSelectorDialog.characterExtractorHistoryTitle) {
         tagSelectorDialog.characterExtractorHistoryTitle.textContent = $t('historyTitle');
@@ -7530,6 +7567,80 @@ function createCustomTagTooltip(tagValue, tagName, tagObj) {
     return tooltip;
 }
 
+function isLeafTagNode(node) {
+    if (!node || typeof node !== 'object') return false;
+
+    const values = Array.isArray(node) ? node : Object.values(node);
+    for (let i = 0; i < values.length; i++) {
+        const value = values[i];
+        if (Array.isArray(value)) return false;
+        if (value && typeof value === 'object') {
+            const isTagObject = typeof value.display === 'string' && 'value' in value;
+            if (!isTagObject) return false;
+        } else if (typeof value !== 'string' && typeof value !== 'number') {
+            return false;
+        }
+    }
+    return true;
+}
+
+function countTagNode(node) {
+    if (!node) return 0;
+    if (Array.isArray(node)) return node.length;
+    if (typeof node !== 'object') return 0;
+    if (isLeafTagNode(node)) return Object.keys(node).length;
+
+    let total = 0;
+    Object.values(node).forEach(child => {
+        total += countTagNode(child);
+    });
+    return total;
+}
+
+function formatTagCountText(template, count) {
+    return template.replace('{count}', `<span style="color: ${ZT.primaryLight};">${count}</span>`);
+}
+
+function renderTagCountInfo(pageCount, totalCount) {
+    const dialog = tagSelectorDialog;
+    if (!dialog || !dialog.tagCountBar) return;
+
+    if (!Number.isFinite(pageCount)) {
+        hideTagCountInfo();
+        return;
+    }
+
+    const showTotal = Number.isFinite(totalCount) && totalCount !== pageCount;
+
+    dialog._tagCountPage = pageCount;
+    dialog._tagCountTotal = showTotal ? totalCount : null;
+
+    dialog.tagCountPageEl.innerHTML = formatTagCountText($t('tagCountPage'), pageCount);
+    dialog.tagCountSepEl.style.display = showTotal ? 'inline' : 'none';
+    dialog.tagCountTotalEl.style.display = showTotal ? 'inline' : 'none';
+
+    if (showTotal) {
+        dialog.tagCountTotalEl.innerHTML = formatTagCountText($t('tagCountTotal'), totalCount);
+    }
+
+    dialog.tagCountBar.style.display = 'inline-flex';
+}
+
+function hideTagCountInfo() {
+    const dialog = tagSelectorDialog;
+    if (!dialog || !dialog.tagCountBar) return;
+
+    dialog._tagCountPage = null;
+    dialog._tagCountTotal = null;
+    dialog.tagCountBar.style.display = 'none';
+}
+
+function refreshTagCountInfo() {
+    const dialog = tagSelectorDialog;
+    if (!dialog || !Number.isFinite(dialog._tagCountPage)) return;
+    renderTagCountInfo(dialog._tagCountPage, dialog._tagCountTotal);
+}
+
 function showTags(category, subCategory) {
     if (tagSelectorDialog.selectedTagsList && tagSelectorDialog.hintText && tagSelectorDialog.selectedCount) {
         tagSelectorDialog.hintText.textContent = $t('noTagsSelected');
@@ -7600,6 +7711,8 @@ function showTags(category, subCategory) {
         actualTags = tags['我的标签'];
     }
 
+    renderTagCountInfo(countTagNode(actualTags), countTagNode(tagsData[category]));
+
     if (isCustomCategory && (!actualTags || actualTags.length === 0)) {
         const emptyMessage = document.createElement('div');
         emptyMessage.style.cssText = `text-align: center; color: ${ZT.textFaint}; font-size: ${ZF.body}; margin-top: 50px; padding: 20px;`;
@@ -7651,13 +7764,15 @@ function showTags(category, subCategory) {
 
             const paintCatTab = (tab, isActive) => {
                 tab.classList.toggle('active', isActive);
-                tab.style.background = isActive ? ZT.glassSoft : 'transparent';
+                tab.style.background = 'transparent';
                 tab.style.color = isActive ? ZT.textBright : ZT.textDim;
-                tab.style.borderBottom = `2px solid ${isActive ? ZT.primary : 'transparent'}`;
+                tab.style.fontWeight = isActive ? '700' : '600';
+                tab.style.borderColor = 'transparent';
+                tab.style.boxShadow = 'none';
             };
 
             const createCatTab = (value, label, isActive, isSystem) => {
-                const baseStyle = `display: flex; align-items: center; height: 24px; padding: 0 12px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; white-space: nowrap; background: transparent; border: none; border-bottom: 2px solid transparent; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
+                const baseStyle = `display: flex; align-items: center; box-sizing: border-box; height: 26px; padding: 0 8px; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; white-space: nowrap; background: transparent; border: none; transition: color ${ZM.fast} ${ZM.easing};`;
                 const tab = DOM.div(baseStyle);
                 tab.textContent = label;
                 tab.dataset.isSystem = isSystem;
@@ -7665,13 +7780,11 @@ function showTags(category, subCategory) {
                 tab.onmouseenter = () => {
                     if (!tab.classList.contains('active')) {
                         tab.style.color = ZT.textBright;
-                        tab.style.background = ZT.glassHover;
                     }
                 };
                 tab.onmouseleave = () => {
                     if (!tab.classList.contains('active')) {
                         tab.style.color = ZT.textDim;
-                        tab.style.background = 'transparent';
                     }
                 };
                 tab.onclick = () => {
@@ -7903,6 +8016,7 @@ async function showCustomTagManagement() {
         await loadTagsData();
     }
     await loadCustomTagCategories();
+    hideTagCountInfo();
     const tagContent = tagSelectorDialog.tagContent;
     tagContent.innerHTML = '';
     tagContent.style.display = '';
@@ -7953,7 +8067,7 @@ async function showCustomTagManagement() {
         
         const addBtn = document.createElement('button');
         addBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('addTag')}</span>`;
-        applyFooterButtonStyle(addBtn, ZS.action.success, ZS.action.successHover);
+        applyFooterButtonStyle(addBtn, ZS.action.primary, ZS.action.primaryHover);
         addBtn.onclick = () => {
             createTagManagementForm();
         };
@@ -8127,7 +8241,7 @@ async function showCustomTagManagement() {
         managementButtonsContainer.appendChild(deleteAllBtn);
         const backupBtn = document.createElement('button');
         backupBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('backupUserTags')}</span>`;
-        applyFooterButtonStyle(backupBtn, ZS.action.neutral, ZS.action.neutralHover);
+        applyFooterButtonStyle(backupBtn, ZS.action.primary, ZS.action.primaryHover);
         backupBtn.onclick = async () => {
             try {
                 const response = await fetch('/zhiai/user_tags/backup', {
@@ -8159,7 +8273,7 @@ async function showCustomTagManagement() {
         managementButtonsContainer.appendChild(backupBtn);
         const restoreTagsBtn = document.createElement('button');
         restoreTagsBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('restoreUserTags')}</span>`;
-        applyFooterButtonStyle(restoreTagsBtn, ZS.action.success, ZS.action.successHover);
+        applyFooterButtonStyle(restoreTagsBtn, ZS.action.primary, ZS.action.primaryHover);
         restoreTagsBtn.onclick = () => {
             const input = document.createElement('input');
             input.type = 'file';
@@ -8218,26 +8332,26 @@ async function showCustomTagManagement() {
 
         const paintFilterTab = (tab, isActive) => {
             tab.classList.toggle('active', isActive);
-            tab.style.background = isActive ? ZT.glassSoft : 'transparent';
+            tab.style.background = 'transparent';
             tab.style.color = isActive ? ZT.textBright : ZT.textDim;
-            tab.style.borderBottom = `2px solid ${isActive ? ZT.primary : 'transparent'}`;
+            tab.style.fontWeight = isActive ? '700' : '600';
+            tab.style.borderColor = 'transparent';
+            tab.style.boxShadow = 'none';
         };
 
         const createTab = (value, label, isActive, isSystem) => {
-            const baseStyle = `display: flex; align-items: center; height: 24px; padding: 0 12px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; white-space: nowrap; background: transparent; border: none; border-bottom: 2px solid transparent; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing};`;
+            const baseStyle = `display: flex; align-items: center; box-sizing: border-box; height: 26px; padding: 0 8px; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; white-space: nowrap; background: transparent; border: none; transition: color ${ZM.fast} ${ZM.easing};`;
             const tab = DOM.div(baseStyle);
             tab.textContent = label;
             paintFilterTab(tab, isActive);
             tab.onmouseenter = () => {
                 if (!tab.classList.contains('active')) {
                     tab.style.color = ZT.textBright;
-                    tab.style.background = ZT.glassHover;
                 }
             };
             tab.onmouseleave = () => {
                 if (!tab.classList.contains('active')) {
                     tab.style.color = ZT.textDim;
-                    tab.style.background = 'transparent';
                 }
             };
             tab.onclick = () => {
@@ -8252,13 +8366,17 @@ async function showCustomTagManagement() {
             return tab;
         };
 
-        const manageCatBtn = DOM.btn(`background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; color: ${ZT.textDim}; padding: 0 10px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; height: 24px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; white-space: nowrap; flex-shrink: 0;`, $t('manageCategories'));
+        const manageCatBtn = DOM.btn(`background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; color: ${ZT.textDim}; padding: 0 10px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; height: 24px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; outline: none; -webkit-tap-highlight-color: transparent; white-space: nowrap; flex-shrink: 0;`, $t('manageCategories'));
+        manageCatBtn.dataset.role = 'manage-categories';
+        setCategoryDropdownAnchorState(manageCatBtn, !!document.getElementById('category-dropdown-panel'));
         manageCatBtn.addEventListener('mouseenter', () => {
+            if (manageCatBtn.dataset.dropdownOpen === 'true') return;
             manageCatBtn.style.background = ZT.glassHover;
             manageCatBtn.style.borderColor = ZT.borderHi;
             manageCatBtn.style.color = ZT.textBright;
         });
         manageCatBtn.addEventListener('mouseleave', () => {
+            if (manageCatBtn.dataset.dropdownOpen === 'true') return;
             manageCatBtn.style.background = ZT.glassSunken;
             manageCatBtn.style.borderColor = ZT.border;
             manageCatBtn.style.color = ZT.textDim;
@@ -8650,16 +8768,32 @@ function showCategoryDialog(existingCategory, onSave) {
     input.focus();
 }
 
+function setCategoryDropdownAnchorState(anchorEl, pressed) {
+    const target = anchorEl && document.contains(anchorEl)
+        ? anchorEl
+        : document.querySelector('[data-role="manage-categories"]');
+    if (!target) return;
+
+    const hovered = target.matches(':hover');
+    target.dataset.dropdownOpen = pressed ? 'true' : 'false';
+    target.style.background = pressed ? ZT.chip : hovered ? ZT.glassHover : ZT.glassSunken;
+    target.style.borderColor = pressed ? ZT.primary : hovered ? ZT.borderHi : ZT.border;
+    target.style.color = pressed ? ZT.chipInk : hovered ? ZT.textBright : ZT.textDim;
+    target.style.boxShadow = pressed ? 'inset 0 2px 6px rgba(2, 6, 23, 0.45)' : 'none';
+}
+
 function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
     const existing = document.getElementById('category-dropdown-panel');
     if (existing) {
+        setCategoryDropdownAnchorState(existing._anchorEl || anchorEl, false);
         existing.remove();
         return;
     }
     
     const panel = document.createElement('div');
     panel.id = 'category-dropdown-panel';
-    panel.style.cssText = `position: fixed; background: ${ZT.surfaceBand}, ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 12px; width: 280px; max-height: 360px; color: ${ZT.text}; box-shadow: ${ZS.shadow.panel}; backdrop-filter: ${ZS.blur.control}; z-index: 10001; display: flex; flex-direction: column; overflow: hidden;`;
+    panel._anchorEl = anchorEl;
+    panel.style.cssText = `position: fixed; background: ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 12px; width: 280px; max-height: 360px; color: ${ZT.text}; box-shadow: ${ZS.shadow.panel}; backdrop-filter: ${ZS.blur.control}; z-index: 10001; display: flex; flex-direction: column; overflow: hidden;`;
     
     const rect = anchorEl.getBoundingClientRect();
     panel.style.top = (rect.bottom + 6) + 'px';
@@ -8687,15 +8821,15 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
     });
     addRow.appendChild(addInput);
     
-    const addBtn = DOM.btn(`background: ${ZS.action.success}; border: 1px solid ${ZS.action.success}; color: #fff; width: 26px; height: 26px; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`, '');
+    const addBtn = DOM.btn(`background: ${ZS.action.primary}; border: 1px solid ${ZS.action.primary}; color: #fff; width: 26px; height: 26px; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`, '');
     addBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
     addBtn.addEventListener('mouseenter', () => {
-        addBtn.style.background = ZS.action.successHover;
-        addBtn.style.borderColor = ZS.action.successHover;
+        addBtn.style.background = ZS.action.primaryHover;
+        addBtn.style.borderColor = ZS.action.primaryHover;
     });
     addBtn.addEventListener('mouseleave', () => {
-        addBtn.style.background = ZS.action.success;
-        addBtn.style.borderColor = ZS.action.success;
+        addBtn.style.background = ZS.action.primary;
+        addBtn.style.borderColor = ZS.action.primary;
     });
     addBtn.onclick = () => {
         const value = addInput.value.trim();
@@ -8715,64 +8849,6 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
         showToast($t('categoryAddedSuccess'), 'success');
     };
     addRow.appendChild(addBtn);
-
-    const deleteAllBtn = DOM.btn(`background: ${ZS.action.danger}; border: 1px solid ${ZS.action.danger}; color: #fff; width: 26px; height: 26px; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;`, '');
-    deleteAllBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="6.4" y1="6.4" x2="17.6" y2="17.6"/><line x1="17.6" y1="6.4" x2="6.4" y2="17.6"/></svg>';
-    deleteAllBtn.addEventListener('mouseenter', () => {
-        deleteAllBtn.style.background = ZS.action.dangerHover;
-        deleteAllBtn.style.borderColor = ZS.action.dangerHover;
-    });
-    deleteAllBtn.addEventListener('mouseleave', () => {
-        deleteAllBtn.style.background = ZS.action.danger;
-        deleteAllBtn.style.borderColor = ZS.action.danger;
-    });
-    deleteAllBtn.onclick = () => {
-        if (customTagCategories.length === 0) {
-            showToast($t('noCategoriesToDelete'), 'info');
-            return;
-        }
-        showConfirmDialog($t('deleteAllCategoriesConfirm'), '', async () => {
-            try {
-                const response = await fetch('/zhiai/user_tag_categories/all', {
-                    method: 'DELETE',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                if (response.ok) {
-                    customTagCategories = [];
-                    await loadTagsData();
-                    const customTags = tagsData?.['自定义']?.['我的标签'];
-                    if (Array.isArray(customTags)) {
-                        const updatePromises = customTags.map(tag => {
-                            if (tag.category) {
-                                tag.category = '';
-                                return fetch('/zhiai/user_tags', {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                        name: tag.display,
-                                        content: tag.value,
-                                        original_name: tag.display,
-                                        category: ''
-                                    })
-                                });
-                            }
-                            return Promise.resolve();
-                        });
-                        await Promise.all(updatePromises);
-                    }
-                    renderCategoryList();
-                    if (updateFilterOptions) updateFilterOptions();
-                    showToast($t('allCategoriesDeletedSuccess'), 'success');
-                } else {
-                    showToast($t('deleteFailed'), 'error');
-                }
-            } catch (error) {
-                console.error('Error deleting all categories:', error);
-                showToast($t('deleteFailed'), 'error');
-            }
-        });
-    };
-    addRow.appendChild(deleteAllBtn);
 
     panel.appendChild(addRow);
     
@@ -8877,10 +8953,12 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
     renderCategoryList();
     
     document.body.appendChild(panel);
+    setCategoryDropdownAnchorState(anchorEl, true);
     addInput.focus();
     
     const closeOnOutside = (e) => {
         if (!panel.contains(e.target) && e.target !== anchorEl) {
+            setCategoryDropdownAnchorState(panel._anchorEl, false);
             panel.remove();
             document.removeEventListener('mousedown', closeOnOutside, true);
         }
@@ -8901,25 +8979,20 @@ function createTagManagementForm(tagToEdit = null) {
         tagSelectorDialog.managementButtonsContainer.style.display = 'none';
     }
     
-    const title = DOM.div(`color: ${ZT.textBright}; font-size: ${ZF.display}; font-weight: 600; margin-bottom: 20px; text-align: center; flex-shrink: 0;`);
+    const title = DOM.div(`color: ${ZT.textBright}; font-size: ${ZF.title}; font-weight: 600; margin-bottom: 12px; text-align: left; flex-shrink: 0;`);
     title.textContent = tagToEdit ? $t('editCustomTag') : $t('addCustomTag');
     tagContent.appendChild(title);
     
-    const formContainer = DOM.div(`background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.lg}; padding: 12px; max-width: 1400px; margin: 0 auto; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;`);
+    const formContainer = DOM.div(`width: 100%; box-sizing: border-box; background: ${ZT.surface}; border: 1px solid ${ZT.line}; border-radius: ${ZR.lg}; padding: 14px; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;`);
     tagContent.appendChild(formContainer);
     
-    const mainContentContainer = DOM.div(`display: flex; gap: 10px; margin-bottom: 12px; align-items: stretch; flex: 1; min-height: 0; overflow: hidden;`);
+    const mainContentContainer = DOM.div(`display: grid; grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 16px; row-gap: 12px; align-items: stretch; flex: 1; min-height: 0; overflow: hidden;`);
     formContainer.appendChild(mainContentContainer);
     
-    const leftPreviewContainer = DOM.div(`flex-shrink: 0; width: 400px; text-align: center; display: flex; flex-direction: column;`);
+    const leftPreviewContainer = DOM.div(`grid-column: 1; grid-row: 1 / 3; min-height: 0; text-align: center; display: flex; flex-direction: column;`);
     mainContentContainer.appendChild(leftPreviewContainer);
     
-    const previewLabel = document.createElement('label');
-    previewLabel.style.cssText = `display: block; color: ${ZT.textLabel}; font-weight: 600; margin-bottom: 8px; font-size: ${ZF.label}; flex-shrink: 0;`;
-    previewLabel.textContent = $t('previewImage');
-    leftPreviewContainer.appendChild(previewLabel);
-    
-    const previewContainer = DOM.div(`width: 380px; max-width: 100%; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; margin-bottom: 10px; margin-left: auto; margin-right: auto; position: relative; overflow: hidden;`);
+    const previewContainer = DOM.div(`width: 100%; box-sizing: border-box; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; position: relative; overflow: hidden;`);
     
     const noImageHint = DOM.div(`display: flex; flex-direction: column; align-items: center; justify-content: center; color: ${ZT.textFaint}; gap: 10px;`);
     
@@ -8927,14 +9000,14 @@ function createTagManagementForm(tagToEdit = null) {
     imageIcon.innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m5 17 4.5-4.5 3.5 3.5 2.5-2.5L19 17"/></svg>';
     
     const hintText = DOM.div(`font-size: ${ZF.label}; font-weight: 500;`);
-    hintText.textContent = $t('noImage');
+    hintText.textContent = $t('customTagNoPreview');
     
     noImageHint.appendChild(imageIcon);
     noImageHint.appendChild(hintText);
     previewContainer.appendChild(noImageHint);
     
     const previewImg = document.createElement('img');
-    previewImg.style.cssText = `max-width: 100%; max-height: 100%; object-fit: contain; display: none;`;
+    previewImg.style.cssText = `position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none;`;
     
     if (tagToEdit) {
         const timestamp = tagToEdit.imageTimestamp ? `?t=${tagToEdit.imageTimestamp}` : '';
@@ -8968,8 +9041,8 @@ function createTagManagementForm(tagToEdit = null) {
     previewInput.style.cssText = `display: none;`;
     leftPreviewContainer.appendChild(previewInput);
     
-    const buttonContainer = DOM.div(`display: flex; gap: 10px; justify-content: center; margin-top: 10px; flex-wrap: wrap; flex-shrink: 0;`);
-    leftPreviewContainer.appendChild(buttonContainer);
+    const buttonContainer = DOM.div(`grid-column: 1; grid-row: 3; display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap;`);
+    mainContentContainer.appendChild(buttonContainer);
     
     const previewButton = DOM.btn(`background: ${ZS.action.primary}; border: 1px solid ${ZS.action.primary}; color: #fff; padding: 0 16px; border-radius: ${ZR.sm}; cursor: pointer; font-size: ${ZF.label}; font-weight: 600; line-height: 1; height: 28px; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; white-space: nowrap;`, $t('uploadImage'));
     previewButton.addEventListener('mouseenter', () => {
@@ -9011,14 +9084,14 @@ function createTagManagementForm(tagToEdit = null) {
     };
     buttonContainer.appendChild(deleteButton);
     
-    const rightFormContainer = DOM.div(`flex: 1; min-width: 0; display: flex; flex-direction: column;`);
-    mainContentContainer.appendChild(rightFormContainer);
-    
-    const nameContainer = DOM.div(`margin-bottom: 12px; flex-shrink: 0;`);
-    rightFormContainer.appendChild(nameContainer);
+    const fieldsRow = DOM.div(`grid-column: 2; grid-row: 1; display: flex; gap: 32px; align-items: center; min-width: 0;`);
+    mainContentContainer.appendChild(fieldsRow);
+
+    const nameContainer = DOM.div(`display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0;`);
+    fieldsRow.appendChild(nameContainer);
     
     const nameLabel = document.createElement('label');
-    nameLabel.style.cssText = `display: block; color: ${ZT.textLabel}; font-weight: 600; margin-bottom: 6px; font-size: ${ZF.label};`;
+    nameLabel.style.cssText = `color: ${ZT.textLabel}; font-weight: 600; font-size: ${ZF.label}; white-space: nowrap; flex-shrink: 0;`;
     nameLabel.textContent = $t('tagNameLabel');
     nameContainer.appendChild(nameLabel);
     
@@ -9027,7 +9100,7 @@ function createTagManagementForm(tagToEdit = null) {
     nameInput.placeholder = $t('tagNamePlaceholder');
     nameInput.value = tagToEdit?.display || '';
     nameInput.maxLength = 18;
-    nameInput.style.cssText = `width: 100%; padding: 0 10px; height: 26px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-family: ${ZS.font}; font-size: ${ZF.label}; outline: none; box-sizing: border-box; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
+    nameInput.style.cssText = `flex: 1 1 0; min-width: 0; padding: 0 10px; height: 26px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-family: ${ZS.font}; font-size: ${ZF.label}; outline: none; box-sizing: border-box; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
     nameInput.addEventListener('focus', () => {
         nameInput.style.borderColor = ZT.primary;
         nameInput.style.boxShadow = 'none';
@@ -9085,11 +9158,11 @@ function createTagManagementForm(tagToEdit = null) {
     });
     nameContainer.appendChild(nameInput);
     
-    const categoryContainer = DOM.div(`margin-bottom: 12px; flex-shrink: 0;`);
-    rightFormContainer.appendChild(categoryContainer);
+    const categoryContainer = DOM.div(`display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0;`);
+    fieldsRow.appendChild(categoryContainer);
     
     const categoryLabel = document.createElement('label');
-    categoryLabel.style.cssText = `display: block; color: ${ZT.textLabel}; font-weight: 600; margin-bottom: 6px; font-size: ${ZF.label};`;
+    categoryLabel.style.cssText = `color: ${ZT.textLabel}; font-weight: 600; font-size: ${ZF.label}; white-space: nowrap; flex-shrink: 0;`;
     categoryLabel.textContent = $t('tagCategory');
     categoryContainer.appendChild(categoryLabel);
     
@@ -9097,6 +9170,8 @@ function createTagManagementForm(tagToEdit = null) {
         customTagCategories.map(cat => ({ value: cat, label: cat })),
         { placeholder: $t('uncategorized'), selectedValue: tagToEdit?.category || '' }
     );
+    categorySelect.style.flex = '1 1 0';
+    categorySelect.style.minWidth = '0';
     
     function updateCategoryOptions() {
         categorySelect.updateOptions(
@@ -9107,18 +9182,23 @@ function createTagManagementForm(tagToEdit = null) {
     
     categoryContainer.appendChild(categorySelect);
     
-    const contentContainer = DOM.div(`margin-bottom: 8px; display: flex; flex-direction: column; flex: 1; min-height: 0;`);
-    rightFormContainer.appendChild(contentContainer);
-    
-    const contentLabel = document.createElement('label');
-    contentLabel.style.cssText = `display: block; color: ${ZT.textLabel}; font-weight: 600; margin-bottom: 6px; font-size: ${ZF.label};`;
-    contentLabel.textContent = $t('tagContentLabel');
-    contentContainer.appendChild(contentLabel);
-    
+    const contentContainer = DOM.div(`grid-column: 2; grid-row: 2; min-height: 0; display: flex; flex-direction: column;`);
+    mainContentContainer.appendChild(contentContainer);
+
+    const measureEl = DOM.div(`position: absolute; top: -9999px; left: -9999px; visibility: hidden; pointer-events: none; white-space: pre-wrap; word-break: break-word; font-family: ${ZS.font}; font-size: ${ZF.label}; line-height: ${ZF.lhBase};`);
+    contentContainer.appendChild(measureEl);
+
+    const editorWrap = DOM.div(`display: flex; flex: 1; min-height: 0; min-width: 0;`);
+
+    const gutter = DOM.div(`flex-shrink: 0; width: 40px; box-sizing: border-box; padding: 10px 6px 10px 0; border: 1px solid ${ZT.border}; border-right: none; border-radius: ${ZR.sm} 0 0 ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.textFaint}; font-family: ${ZS.font}; font-size: ${ZF.label}; line-height: ${ZF.lhBase}; text-align: right; overflow: hidden; user-select: none;`);
+    const gutterInner = DOM.div(`white-space: pre;`);
+    gutter.appendChild(gutterInner);
+    editorWrap.appendChild(gutter);
+
     const contentTextarea = document.createElement('textarea');
     contentTextarea.placeholder = $t('enterTagContent');
     contentTextarea.value = tagToEdit?.value || '';
-    contentTextarea.style.cssText = `width: 100%; padding: 10px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; line-height: ${ZF.lhBase}; resize: none; flex: 1; min-height: 0; font-family: ${ZS.font}; outline: none; box-sizing: border-box; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
+    contentTextarea.style.cssText = `width: 100%; padding: 10px; border: 1px solid ${ZT.border}; border-radius: 0 ${ZR.sm} ${ZR.sm} 0; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; line-height: ${ZF.lhBase}; resize: none; flex: 1; min-height: 0; min-width: 0; font-family: ${ZS.font}; outline: none; box-sizing: border-box; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
     contentTextarea.addEventListener('focus', () => {
         contentTextarea.style.borderColor = ZT.primary;
         contentTextarea.style.boxShadow = 'none';
@@ -9132,7 +9212,36 @@ function createTagManagementForm(tagToEdit = null) {
         contentTextarea.style.outline = 'none';
         contentTextarea.style.background = ZT.glassSunken;
     });
-    contentContainer.appendChild(contentTextarea);
+    editorWrap.appendChild(contentTextarea);
+    contentContainer.appendChild(editorWrap);
+
+    function syncLineNumbers() {
+        if (!contentTextarea.clientWidth) return;
+        const lineHeight = parseFloat(getComputedStyle(contentTextarea).lineHeight) || 18;
+        measureEl.style.width = `${Math.max(0, contentTextarea.clientWidth - 20)}px`;
+
+        const rows = [];
+        contentTextarea.value.split('\n').forEach((line, index) => {
+            measureEl.textContent = line === '' ? ' ' : line;
+            const span = Math.max(1, Math.round(measureEl.offsetHeight / lineHeight));
+            rows.push(String(index + 1));
+            for (let i = 1; i < span; i++) {
+                rows.push('');
+            }
+        });
+
+        gutterInner.textContent = rows.join('\n');
+        gutterInner.style.transform = `translateY(${-contentTextarea.scrollTop}px)`;
+    }
+
+    contentTextarea.addEventListener('input', syncLineNumbers);
+    contentTextarea.addEventListener('scroll', () => {
+        gutterInner.style.transform = `translateY(${-contentTextarea.scrollTop}px)`;
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(syncLineNumbers).observe(contentTextarea);
+    }
+    syncLineNumbers();
     
     let history = [contentTextarea.value];
     let historyIndex = 0;
@@ -9151,9 +9260,9 @@ function createTagManagementForm(tagToEdit = null) {
         }
     });
     
-    const charStatsContainer = DOM.div(`padding: 8px 12px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; font-size: ${ZF.micro}; color: ${ZT.textFaint}; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; flex: 1; min-width: 250px; align-self: center;`);
+    const charStatsContainer = DOM.div(`margin-left: auto; padding: 5px 10px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; font-size: ${ZF.micro}; color: ${ZT.textFaint}; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;`);
     
-    const statsLeft = DOM.div(`display: flex; gap: 15px; flex-wrap: wrap;`);
+    const statsLeft = DOM.div(`display: flex; gap: 12px; flex-wrap: wrap;`);
     
     const charCountSpan = document.createElement('span');
     charCountSpan.innerHTML = `${$t('charCount')}: <span style="color: ${ZT.textBright};">0</span>`;
@@ -9177,9 +9286,9 @@ function createTagManagementForm(tagToEdit = null) {
     charStatsContainer.appendChild(statsLeft);
     charStatsContainer.appendChild(statsRight);
     
-    const toolsAndStatsContainer = DOM.div(`display: flex; gap: 12px; align-items: center; margin-top: 12px; justify-content: flex-start; flex-wrap: wrap; flex-shrink: 0;`);
+    const toolsAndStatsContainer = DOM.div(`grid-column: 2; grid-row: 3; display: flex; gap: 8px; align-items: center; justify-content: flex-start; flex-wrap: wrap; min-width: 0;`);
     
-    const saveButtonsContainer = DOM.div(`display: flex; gap: 12px; align-items: center; flex-shrink: 0; margin-right: auto; height: fit-content; align-self: center;`);
+    const saveButtonsContainer = DOM.div(`display: flex; gap: 12px; align-items: center; flex-shrink: 0; margin-left: auto; height: fit-content;`);
     
     function updateCharStats() {
         const text = contentTextarea.value;
@@ -9199,6 +9308,8 @@ function createTagManagementForm(tagToEdit = null) {
         } else {
             charCountSpan.style.color = ZT.primaryLight;
         }
+
+        syncLineNumbers();
     }
     
     contentTextarea.addEventListener('input', updateCharStats);
@@ -9229,38 +9340,14 @@ function createTagManagementForm(tagToEdit = null) {
         backButton.style.boxShadow = 'none';
     });
     
-    const editToolsFrame = DOM.div(`display: flex; align-items: center; gap: 6px; padding: 8px; background: linear-gradient(135deg, #374151 0%, #4b5563 100%); border: 2px solid rgba(59,130,246,0.4); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 2px rgba(255,255,255,0.1); position: relative; margin-left: 0; margin-right: auto; flex-shrink: 0; align-self: center; height: fit-content;`);
+    const editToolsFrame = DOM.div(`display: flex; align-items: center; gap: 6px; margin-right: auto; flex-shrink: 0; align-self: center;`);
     
-    const frameTitle = document.createElement('div');
-    frameTitle.textContent = $t('editTools');
-    frameTitle.style.cssText = `position: absolute; top: -14px; left: 7px; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,0.2); text-shadow: 0 1px 2px rgba(0,0,0,0.3); letter-spacing: 0.5px;`;
-    editToolsFrame.appendChild(frameTitle);
     const editToolsContainer = DOM.div(`display: flex; gap: 4px; flex-wrap: wrap;`);
     
     const clearButton = document.createElement('button');
     clearButton.textContent = $t('clearAll');
     clearButton.title = $t('clearAllTitle');
     clearButton.style.cssText = `background: linear-gradient(135deg, #ff5252 0%, #ff1744 100%); border: 1px solid rgba(255,82,82,0.7); color: #ffffff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 500; transition: all 0.2s ease; min-width: 40px;`;
-    
-    const selectAllButton = document.createElement('button');
-    selectAllButton.textContent = $t('selectAll');
-    selectAllButton.title = $t('selectAllTitle');
-    selectAllButton.style.cssText = `background: linear-gradient(135deg, #42a5f5 0%, #2196f3 100%); border: 1px solid rgba(66,165,245,0.7); color: #ffffff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 500; transition: all 0.2s ease; min-width: 40px;`;
-    
-    const copyButton = document.createElement('button');
-    copyButton.textContent = $t('copy');
-    copyButton.title = $t('copyAllTitle');
-    copyButton.style.cssText = `background: linear-gradient(135deg, #00bcd4 0%, #00acc1 100%); border: 1px solid rgba(0,188,212,0.7); color: #ffffff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 500; transition: all 0.2s ease; min-width: 40px;`;
-    
-    const pasteButton = document.createElement('button');
-    pasteButton.textContent = $t('paste');
-    pasteButton.title = $t('pasteTitle');
-    pasteButton.style.cssText = `background: linear-gradient(135deg, #4caf50 0%, #388e3c 100%); border: 1px solid rgba(76,175,80,0.7); color: #ffffff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 500; transition: all 0.2s ease; min-width: 40px;`;
-    
-    const cutButton = document.createElement('button');
-    cutButton.textContent = $t('cut');
-    cutButton.title = $t('cutTitle');
-    cutButton.style.cssText = `background: linear-gradient(135deg, #9c27b0 0%, #7b1fa2 100%); border: 1px solid rgba(156,39,176,0.7); color: #ffffff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 500; transition: all 0.2s ease; min-width: 40px;`;
     
     const undoButton = document.createElement('button');
     undoButton.textContent = $t('undo');
@@ -9309,7 +9396,7 @@ function createTagManagementForm(tagToEdit = null) {
     formatButton.title = $t('formatTitle');
     formatButton.style.cssText = `background: linear-gradient(135deg, #ffc107 0%, #ffb300 100%); border: 1px solid rgba(255,193,7,0.7); color: #ffffff; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 500; transition: all 0.2s ease; min-width: 40px;`;
     
-    [clearButton, selectAllButton, copyButton, cutButton, pasteButton, undoButton, redoButton, formatButton].forEach(button => {
+    [clearButton, undoButton, redoButton, formatButton].forEach(button => {
         button.addEventListener('mouseenter', () => {
             button.style.transform = 'translateY(-1px)';
             button.style.boxShadow = '0 4px 8px rgba(0,0,0,0.2)';
@@ -9325,65 +9412,6 @@ function createTagManagementForm(tagToEdit = null) {
         contentTextarea.dispatchEvent(new Event('input'));
         updateCharStats();
         showToast($t('contentCleared'), 'info');
-    };
-    
-    selectAllButton.onclick = () => {
-        contentTextarea.select();
-    };
-    
-    copyButton.onclick = async () => {
-        try {
-            await navigator.clipboard.writeText(contentTextarea.value);
-            copyButton.textContent = $t('copied');
-            setTimeout(() => {
-                copyButton.textContent = $t('copy');
-            }, 1000);
-        } catch (err) {
-            showToast($t('copyFailed'), 'warning');
-        }
-    };
-    
-    cutButton.onclick = async () => {
-        try {
-            const selectedText = contentTextarea.value.substring(
-                contentTextarea.selectionStart, 
-                contentTextarea.selectionEnd
-            );
-            
-            if (!selectedText) {
-                showToast($t('pleaseSelectToCut'), 'info');
-                return;
-            }
-            
-            await navigator.clipboard.writeText(selectedText);
-            const startPos = contentTextarea.selectionStart;
-            const endPos = contentTextarea.selectionEnd;
-            const textBefore = contentTextarea.value.substring(0, startPos);
-            const textAfter = contentTextarea.value.substring(endPos);
-            contentTextarea.value = textBefore + textAfter;
-            cutButton.textContent = $t('cutDone');
-            setTimeout(() => {
-                cutButton.textContent = $t('cut');
-            }, 1000);
-            
-            updateCharStats();
-        } catch (err) {
-            showToast($t('cutFailed'), 'warning');
-        }
-    };
-    
-    pasteButton.onclick = async () => {
-        try {
-            const text = await navigator.clipboard.readText();
-            const startPos = contentTextarea.selectionStart;
-            const endPos = contentTextarea.selectionEnd;
-            const textBefore = contentTextarea.value.substring(0, startPos);
-            const textAfter = contentTextarea.value.substring(endPos);
-            contentTextarea.value = textBefore + text + textAfter;
-            updateCharStats();
-        } catch (err) {
-            showToast($t('pasteFailed'), 'warning');
-        }
     };
     
     formatButton.onclick = () => {
@@ -9405,24 +9433,27 @@ function createTagManagementForm(tagToEdit = null) {
     };
     
     editToolsContainer.appendChild(clearButton);
-    editToolsContainer.appendChild(selectAllButton);
-    editToolsContainer.appendChild(copyButton);
-    editToolsContainer.appendChild(cutButton);
-    editToolsContainer.appendChild(pasteButton);
     editToolsContainer.appendChild(undoButton);
     editToolsContainer.appendChild(redoButton);
     editToolsContainer.appendChild(formatButton);
     editToolsFrame.appendChild(editToolsContainer);
     saveButtonsContainer.appendChild(saveButton);
     saveButtonsContainer.appendChild(backButton); 
-    toolsAndStatsContainer.appendChild(saveButtonsContainer);
     toolsAndStatsContainer.appendChild(editToolsFrame);
     toolsAndStatsContainer.appendChild(charStatsContainer);
-    contentContainer.appendChild(toolsAndStatsContainer);
-    
-    if (tagSelectorDialog.formButtonsContainer) {
-        tagSelectorDialog.formButtonsContainer.style.display = 'none';
+    mainContentContainer.appendChild(toolsAndStatsContainer);
+
+    if (tagSelectorDialog.formButtonsContainer?.parentNode) {
+        tagSelectorDialog.formButtonsContainer.remove();
     }
+
+    const dialogFooter = tagSelectorDialog.footerElement || tagSelectorDialog.lastElementChild;
+    if (dialogFooter) {
+        dialogFooter.appendChild(saveButtonsContainer);
+    } else {
+        toolsAndStatsContainer.appendChild(saveButtonsContainer);
+    }
+    tagSelectorDialog.formButtonsContainer = saveButtonsContainer;
     
     let currentPreviewImage = null;
     let imageDeleted = false;
@@ -9464,91 +9495,35 @@ function createTagManagementForm(tagToEdit = null) {
     
     previewInput.addEventListener('change', async (e) => {
         const file = e.target.files[0];
-        if (file) {
-            try {
-                if (file.size > 100 * 1024) {
-                    currentPreviewImage = await compressImage(file);
-                } else {
-                    currentPreviewImage = await new Promise((resolve, reject) => {
-                        const reader = new FileReader();
-                        reader.onload = (event) => {
-                            resolve(event.target.result);
-                        };
-                        reader.onerror = reject;
-                        reader.readAsDataURL(file);
-                    });
-                }
-                
-                previewImg.src = currentPreviewImage;
-                previewImg.style.display = 'block';
-                crossIcon.style.display = 'none';
-                
-                previewButton.textContent = $t('changeImage');
-                deleteButton.style.display = 'block';
-                imageDeleted = false;
-                
-                const tempImg = new Image();
-                tempImg.onload = function() {
-                    const containerWidth = 380;
-                    const containerHeight = 500;
-                    const aspectRatio = this.width / this.height;
-                    
-                    let displayWidth, displayHeight;
-                    
-                    if (aspectRatio > containerWidth / containerHeight) {
-                        displayWidth = containerWidth;
-                        displayHeight = containerWidth / aspectRatio;
-                    } else {
-                        displayHeight = containerHeight;
-                        displayWidth = containerHeight * aspectRatio;
-                    }
-                    
-                    previewImg.style.width = displayWidth + 'px';
-                    previewImg.style.height = displayHeight + 'px';
-                    
-                    console.log(`图片尺寸调整: ${this.width}x${this.height} → ${Math.round(displayWidth)}x${Math.round(displayHeight)} (比例: ${aspectRatio.toFixed(2)}) - 拉满框架`);
-                };
-                tempImg.src = currentPreviewImage;
-                
-                const originalSize = (file.size / 1024).toFixed(1);
-                const compressedSize = Math.floor((currentPreviewImage.length * 0.75) / 1024);
-                console.log(`图片压缩: ${originalSize}KB → ${compressedSize}KB`);
-                
-            } catch (error) {
-                console.error('图片压缩失败:', error);
-                const reader = new FileReader();
-                reader.onload = (event) => {
-                    currentPreviewImage = event.target.result;
-                    previewImg.src = currentPreviewImage;
-                    previewImg.style.display = 'block';
-                    
-                    const tempImg = new Image();
-                    tempImg.onload = function() {
-                        const containerWidth = 380;
-                        const containerHeight = 500;
-                        const aspectRatio = this.width / this.height;
-                        
-                        let displayWidth, displayHeight;
-                        
-                        if (aspectRatio > containerWidth / containerHeight) {
-                            displayWidth = containerWidth;
-                            displayHeight = containerWidth / aspectRatio;
-                        } else {
-                            displayHeight = containerHeight;
-                            displayWidth = containerHeight * aspectRatio;
-                        }
-                        
-                        previewImg.style.width = displayWidth + 'px';
-                        previewImg.style.height = displayHeight + 'px';
-                        
-                        previewButton.textContent = $t('changeImage');
-                        deleteButton.style.display = 'block';
+        if (!file) return;
+        try {
+            if (file.size > 100 * 1024) {
+                currentPreviewImage = await compressImage(file);
+            } else {
+                currentPreviewImage = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        resolve(event.target.result);
                     };
-                    tempImg.src = currentPreviewImage;
-                };
-                reader.readAsDataURL(file);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
             }
+        } catch (error) {
+            console.error('图片加载失败:', error);
+            showToast($t('operationFailed'), 'error');
+            return;
         }
+
+        previewImg.style.width = '';
+        previewImg.style.height = '';
+        previewImg.src = currentPreviewImage;
+        previewImg.style.display = 'block';
+        noImageHint.style.display = 'none';
+
+        previewButton.textContent = $t('changeImage');
+        deleteButton.style.display = 'block';
+        imageDeleted = false;
     });
     
     saveButton.onclick = async () => {
@@ -9666,6 +9641,7 @@ function showTagsFromSubSub(category, subCategory, subSubCategory) {
         tagSelectorDialog.formButtonsContainer.style.display = 'none';
     }
     const tags = tagsData[category][subCategory][subSubCategory];
+    renderTagCountInfo(countTagNode(tags), countTagNode(tagsData[category]));
     tags.forEach(tagObj => {
         const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
         tagElement.style.margin = '4px';
@@ -9763,6 +9739,7 @@ function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubC
     }
 
     const tags = tagsData[category][subCategory][subSubCategory][subSubSubCategory];
+    renderTagCountInfo(countTagNode(tags), countTagNode(tagsData[category]));
     tags.forEach(tagObj => {
         const tagElement = createTagElement(tagObj.display, tagObj.value, isTagSelected(tagObj.value));
         tagElement.style.margin = '4px';
@@ -10003,14 +9980,14 @@ window.updateSelectedTags = updateSelectedTags;
 
 const SELECTED_TAG_STYLES = {
     container: 'display: flex; flex-direction: column; align-items: center; margin: 0 2px; background: transparent; position: relative;',
-    tagElement: `background: ${ZT.chip}; color: ${ZT.chipInk}; padding: 2px 8px; border-radius: ${ZR.md}; font-size: ${ZF.label}; font-weight: 600; line-height: 1.5; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; max-width: 200px; min-width: 90px; justify-content: space-between; margin: 0 0 2px 0; border: 1px solid ${ZT.borderHi}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`,
+    tagElement: `background: ${ZT.chip}; color: ${ZT.chipInk}; padding: 2px 8px; border-radius: ${ZR.md}; font-size: ${ZF.label}; font-weight: 600; line-height: 1.5; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; max-width: 200px; min-width: 96px; justify-content: space-between; margin: 0 0 2px 0; border: 1px solid ${ZT.borderHi}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`,
     tagText: 'flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;',
     weightDisplay: `font-size: ${ZF.micro}; background: rgba(255,255,255,0.18); padding: 0 5px; border-radius: ${ZR.sm}; min-width: 12px; text-align: center; cursor: pointer; user-select: none; font-weight: 600;`,
     removeBtn: `font-size: ${ZF.micro}; font-family: ${ZS.font}; font-weight: 600; cursor: pointer; opacity: 0.85; background-color: ${ZS.action.primary}; color: #fff; border-radius: ${ZR.pill}; width: 16px; height: 16px; min-width: 16px; min-height: 16px; display: flex; align-items: center; justify-content: center; transition: background-color ${ZM.fast} ${ZM.easing}; line-height: 1; text-align: center; padding: 0; margin: 0; flex-shrink: 0; box-sizing: border-box;`,
-    weightControl: `display: none; position: absolute; top: 0; left: 0; right: 28px; height: 100%; align-items: center; justify-content: center; background: ${ZT.glassDeep}; border-radius: ${ZR.md}; z-index: 10; opacity: 0; transition: opacity ${ZM.fast} ${ZM.easing};`,
-    weightEditor: `display: flex; align-items: center; background: ${ZT.glassSunken}; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.sm}; overflow: hidden; height: 18px; box-shadow: ${ZS.shadow.control};`,
+    weightControl: `display: none; position: absolute; top: 0; left: 0; right: 30px; height: 100%; align-items: center; justify-content: center; background: ${ZT.glassDeep}; border-radius: ${ZR.md}; z-index: 10; opacity: 0; transition: opacity ${ZM.fast} ${ZM.easing};`,
+    weightEditor: `display: flex; align-items: center; justify-content: center; flex: 0 0 auto; min-width: 66px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.sm}; overflow: hidden; height: 18px; box-shadow: ${ZS.shadow.control};`,
     weightBtn: `font-size: ${ZF.micro}; font-weight: 600; cursor: pointer; color: ${ZT.textBright}; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background-color ${ZM.fast} ${ZM.easing};`,
-    weightValueDisplay: `font-size: ${ZF.micro}; font-weight: 600; color: ${ZT.textBright}; min-width: 28px; text-align: center; cursor: pointer; user-select: none; height: 100%; display: flex; align-items: center; justify-content: center;`,
+    weightValueDisplay: `font-size: ${ZF.micro}; font-weight: 600; color: ${ZT.textBright}; flex: 1 1 auto; min-width: 28px; text-align: center; cursor: pointer; user-select: none; height: 100%; display: flex; align-items: center; justify-content: center;`,
     chineseName: `font-size: ${ZF.micro}; color: ${ZT.textFaint}; text-align: center; white-space: normal; word-break: break-word; overflow-wrap: anywhere; width: 100%; max-height: 64px; overflow-y: auto; box-sizing: border-box; padding: 0 4px;`
 };
 
@@ -10041,26 +10018,26 @@ function findChineseNameForTag(tag, data) {
 function createWeightEditor(tag, updateWeightDisplay, updateWeightValueDisplay) {
     const weightEditor = DOM.div(SELECTED_TAG_STYLES.weightEditor);
     
-    const decreaseBtn = DOM.span(SELECTED_TAG_STYLES.weightBtn + ` background: ${ZS.action.danger}; border-right: 1px solid ${ZT.border};`, '−');
+    const decreaseBtn = DOM.span(SELECTED_TAG_STYLES.weightBtn + ` background: ${ZS.action.primary}; border-right: 1px solid ${ZT.border};`, '−');
     const weightValueDisplay = DOM.span(SELECTED_TAG_STYLES.weightValueDisplay);
-    const increaseBtn = DOM.span(SELECTED_TAG_STYLES.weightBtn + ` background: ${ZS.action.success}; border-left: 1px solid ${ZT.border};`, '+');
+    const increaseBtn = DOM.span(SELECTED_TAG_STYLES.weightBtn + ` background: ${ZS.action.primary}; border-left: 1px solid ${ZT.border};`, '+');
     
     const updateWeightValue = (w) => {
         weightValueDisplay.textContent = w.toFixed(1);
     };
     
     decreaseBtn.onmouseenter = () => {
-        decreaseBtn.style.background = ZS.action.dangerHover;
+        decreaseBtn.style.background = ZS.action.primaryHover;
     };
     decreaseBtn.onmouseleave = () => {
-        decreaseBtn.style.background = ZS.action.danger;
+        decreaseBtn.style.background = ZS.action.primary;
     };
     
     increaseBtn.onmouseenter = () => {
-        increaseBtn.style.background = ZS.action.successHover;
+        increaseBtn.style.background = ZS.action.primaryHover;
     };
     increaseBtn.onmouseleave = () => {
-        increaseBtn.style.background = ZS.action.success;
+        increaseBtn.style.background = ZS.action.primary;
     };
     
     const adjustWeight = (delta) => {
@@ -10292,7 +10269,8 @@ function loadExistingTags() {
 }
 
 function clearSelectedTags() {
-    if (previousSelectedTags.size === 0) {
+    if (selectedTags.size > 0) {
+        previousSelectedTags.clear();
         selectedTags.forEach((weight, tag) => previousSelectedTags.set(tag, weight));
     }
 
@@ -10346,16 +10324,29 @@ const debounce = PerformanceUtils.debounce;
 function handleSearch(query) {
     if (!tagSelectorDialog) return;
     const q = (query || '').trim();
+    tagSelectorDialog.activeSearchQuery = q;
     if (!q) {
 
         restoreActiveView();
         return;
     }
-    const results = searchTags(q);
-    showSearchResults(results, q);
+    const scopePath = tagSelectorDialog.searchScope === 'group' ? getActiveCategoryPath() : null;
+    const results = searchTags(q, scopePath);
+    showSearchResults(results, q, scopePath);
+}
+
+function getActiveCategoryPath() {
+    if (!tagSelectorDialog) return [];
+    return [
+        tagSelectorDialog.activeCategory,
+        tagSelectorDialog.activeSubCategory,
+        tagSelectorDialog.activeSubSubCategory,
+        tagSelectorDialog.activeSubSubSubCategory
+    ].filter(Boolean);
 }
 
 function saveViewState() {
+    if (tagSelectorDialog) tagSelectorDialog.activeSearchQuery = '';
     const state = {
         activeCategory: tagSelectorDialog.activeCategory,
         activeSubCategory: tagSelectorDialog.activeSubCategory,
@@ -10392,22 +10383,24 @@ function restoreActiveView() {
     }
 }
 
-function searchTags(query) {
+function searchTags(query, scopePath = null) {
     const q = query.toLowerCase();
+    const scopeKey = Array.isArray(scopePath) ? scopePath.join('\u0001') : '';
+    const cacheKey = scopeKey ? `${scopeKey}\u0002${q}` : q;
     
-    if (searchCache.has(q)) {
-        return searchCache.get(q);
+    if (searchCache.has(cacheKey)) {
+        return searchCache.get(cacheKey);
     }
     
     const results = [];
-    const qLen = q.length;
+    const terms = q.split(/[\s,，、|]+/).filter(Boolean);
     
     const walk = (node, pathArr) => {
         if (Array.isArray(node)) {
             for (let i = 0; i < node.length; i++) {
                 const t = node[i];
                 const c = (t.display || '').toLowerCase();
-                if (c.includes(q) || (qLen <= 5 && fuzzyMatch(c, q))) {
+                if (terms.length > 0 && terms.every((term) => c.includes(term))) {
                     results.push({ ...t, path: [...pathArr] });
                 }
             }
@@ -10420,47 +10413,56 @@ function searchTags(query) {
         }
     };
     
-    const entries = Object.entries(tagsData || {});
-    for (let i = 0; i < entries.length; i++) {
-        const [k, v] = entries[i];
-        walk(v, [k]);
+    let scopedNode = tagsData;
+    if (scopeKey) {
+        for (const key of scopePath) {
+            if (!scopedNode || typeof scopedNode !== 'object' || scopedNode[key] == null) {
+                scopedNode = null;
+                break;
+            }
+            scopedNode = scopedNode[key];
+        }
+    }
+    
+    if (scopedNode) {
+        walk(scopedNode, scopeKey ? [...scopePath] : []);
+    } else if (!scopeKey) {
+        const entries = Object.entries(tagsData || {});
+        for (let i = 0; i < entries.length; i++) {
+            const [k, v] = entries[i];
+            walk(v, [k]);
+        }
     }
     
     if (searchCache.size > MAX_CACHE_SIZE) {
         const firstKey = searchCache.keys().next().value;
         searchCache.delete(firstKey);
     }
-    searchCache.set(q, results);
+    searchCache.set(cacheKey, results);
     
     return results;
 }
 
-const fuzzyMatch = PerformanceUtils.memoize((str, query) => {
-    if (!query) return true;
-    if (!str) return false;
-    
-    const strLower = str.toLowerCase();
-    const queryLower = query.toLowerCase();
-    
-    let queryIndex = 0;
-    const strLen = strLower.length;
-    const queryLen = queryLower.length;
-    
-    for (let i = 0; i < strLen && queryIndex < queryLen; i++) {
-        if (strLower[i] === queryLower[queryIndex]) {
-            queryIndex++;
-        }
-    }
-    
-    return queryIndex === queryLen;
-});
-
-function showSearchResults(results, q) {
+function showSearchResults(results, q, scopePath = null) {
     const container = tagSelectorDialog.tagContent;
+
+    if (container._delegatedEvents) {
+        container.removeEventListener('mouseover', container._delegatedEvents.mouseover);
+        container.removeEventListener('mouseout', container._delegatedEvents.mouseout);
+        container.removeEventListener('click', container._delegatedEvents.click);
+        container._delegatedEvents = null;
+    }
+    if (currentTooltip && currentTooltip.parentNode) {
+        currentTooltip.parentNode.removeChild(currentTooltip);
+        currentTooltip = null;
+    }
+
     container.innerHTML = '';
+    hideTagCountInfo();
 
     const infoBar = DOM.div(`margin: 0 0 12px 0; padding: 8px 12px; border-radius: ${ZR.sm}; background: ${ZT.glassSoft}; color: ${ZT.primaryLight}; border: 1px solid ${ZT.border}; font-size: ${ZF.micro}; font-weight: 600;`);
-    infoBar.textContent = `搜索 “${q}” ，共 ${results.length} 个结果`;
+    const scopeSuffix = (scopePath && scopePath.length) ? `（本组：${scopePath.join(' > ')}）` : '';
+    infoBar.textContent = `搜索 “${q}” ，共 ${results.length} 个结果${scopeSuffix}`;
     container.appendChild(infoBar);
 
     results.forEach(tagObj => {
@@ -10540,6 +10542,7 @@ async function openRandomGeneratorDialog(tagSelectorDlg) {
     await loadRandomSettings();
     
     currentTagSelectorDialog = tagSelectorDlg;
+    hideTagCountInfo();
     
     if (tagSelectorDlg.subCategoryTabs) {
         tagSelectorDlg.subCategoryTabs.style.display = 'none';
@@ -10579,28 +10582,69 @@ async function openRandomGeneratorDialog(tagSelectorDlg) {
     
     const content = createRandomGeneratorContent();
     tagContent.appendChild(content);
+
+    requestAnimationFrame(() => fitRandomDialogWidth(tagSelectorDlg));
+}
+
+// 按“预设条目一行 7 个”计算并收紧对话框宽度
+function fitRandomDialogWidth(tagSelectorDlg) {
+    const dialog = tagSelectorDlg.dialogElement;
+    const grid = tagSelectorDlg.tagContent?.querySelector('.presets-grid');
+    if (!dialog || !grid) return;
+
+    if (!dialog.dataset.defaultWidth) {
+        dialog.dataset.defaultWidth = String(dialog.offsetWidth);
+    }
+
+    const cards = Array.from(grid.querySelectorAll('.preset-card'));
+    if (cards.length === 0) return;
+
+    const gap = PRESET_GRID_GAP;
+    const targetColumns = PRESET_GRID_COLUMNS;
+    const firstRowTop = cards[0].offsetTop;
+    const currentColumns = cards.filter(card => card.offsetTop === firstRowTop).length;
+    if (currentColumns <= targetColumns) return;
+
+    const gridWidth = grid.clientWidth;
+    const cardWidth = (gridWidth - (currentColumns - 1) * gap) / currentColumns;
+    const targetGridWidth = targetColumns * cardWidth + (targetColumns - 1) * gap;
+    const newWidth = Math.max(800, Math.round(dialog.offsetWidth - (gridWidth - targetGridWidth)));
+
+    dialog.style.width = `${newWidth}px`;
+    dialog.style.left = `${Math.round((window.innerWidth - newWidth) / 2)}px`;
+    // 记录调整后的宽度，返回标签浏览视图时保持一致
+    dialog.dataset.defaultWidth = String(newWidth);
+}
+
+function restoreDialogWidth(tagSelectorDlg) {
+    const dialog = tagSelectorDlg?.dialogElement;
+    if (!dialog || !dialog.dataset.defaultWidth) return;
+    const width = parseInt(dialog.dataset.defaultWidth, 10);
+    if (!width) return;
+    dialog.style.width = `${width}px`;
+    dialog.style.left = `${Math.round((window.innerWidth - width) / 2)}px`;
 }
 
 function createRandomGeneratorContent() {
     const content = document.createElement('div');
     content.className = 'random-generator-content';
-    content.style.cssText = `padding: 16px; display: flex; flex-direction: column; gap: 16px;`;
+    content.style.cssText = `padding: 12px; display: flex; flex-direction: column; gap: 12px;`;
 
     const rulesSection = createRulesSection();
     rulesSection.classList.add('rules-section');
 
-    const presetsSection = createPresetsSection();
-    presetsSection.classList.add('presets-section');
-    
-    const categoriesSection = createCategoriesSection();
-    categoriesSection.classList.add('categories-section');
-    
     const globalSection = createGlobalSection();
     globalSection.classList.add('global-section');
 
-    const topRow = DOM.div(`display: flex; gap: 16px;`);
-    rulesSection.style.flex = '1';
-    globalSection.style.flex = '1';
+    const presetsSection = createPresetsSection();
+    presetsSection.classList.add('presets-section');
+
+    const categoriesSection = createCategoriesSection();
+    categoriesSection.classList.add('categories-section');
+
+    const topRow = DOM.div(`display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; width: 100%;`);
+    rulesSection.style.minWidth = '0';
+    globalSection.style.minWidth = '0';
     topRow.appendChild(rulesSection);
     topRow.appendChild(globalSection);
 
@@ -10611,9 +10655,20 @@ function createRandomGeneratorContent() {
     return content;
 }
 
+function createTitleIconSvg(svgMarkup) {
+    const icon = document.createElement('span');
+    icon.style.cssText = 'display: inline-flex; align-items: center; justify-content: center; flex: none; color: inherit;';
+    icon.innerHTML = svgMarkup;
+    return icon;
+}
+
 function createRulesSection() {
     const section = createSection('sectionBlue', 'rules-section');
     const title = createTitle($t('rulesTitle'));
+    title.style.display = 'flex';
+    title.style.alignItems = 'center';
+    title.style.gap = '6px';
+    title.prepend(createTitleIconSvg('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8 11h8"/><path d="M8 15h6"/></svg>'));
 
     const description = document.createElement('div');
     description.classList.add('rules-content');
@@ -10624,33 +10679,82 @@ function createRulesSection() {
     return section;
 }
 
-let currentSelectedPreset = '默认预设';
+let currentSelectedPreset = '自定义';
+
+function createAdultContentControl() {
+    const control = DOM.div(`display: inline-flex; align-items: center; gap: 8px; user-select: none;`);
+    const label = DOM.div(`color: ${randomSettings.includeNSFW ? ZT.primaryLight : ZT.textDim}; font-size: ${ZF.label}; font-weight: 600; cursor: pointer;`);
+    label.textContent = $t('adultContentFilter');
+    const switchLabel = document.createElement('label');
+    switchLabel.style.cssText = `position: relative; display: inline-block; width: 36px; height: 20px; cursor: pointer; flex: none;`;
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = randomSettings.includeNSFW === true && adultContentEnabled;
+    input.classList.add('zhiai-nsfw-toggle');
+    input.style.cssText = `opacity: 0; width: 0; height: 0;`;
+    const slider = DOM.div(`position: absolute; inset: 0; border-radius: 999px; background: ${input.checked ? ZT.primary : ZS.action.neutral}; transition: background ${ZM.fast} ${ZM.easing};`);
+    const dot = DOM.div(`position: absolute; top: 3px; left: ${input.checked ? '19px' : '3px'}; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left ${ZM.fast} ${ZM.easing};`);
+    slider.appendChild(dot);
+    switchLabel.append(input, slider);
+
+    const applyState = () => {
+        randomSettings.includeNSFW = input.checked === true;
+        slider.style.background = input.checked ? ZT.primary : ZS.action.neutral;
+        dot.style.left = input.checked ? '19px' : '3px';
+        label.style.color = input.checked ? ZT.primaryLight : ZT.textDim;
+        updateAdultSettingsState();
+        saveRandomSettings();
+    };
+
+    input.addEventListener('change', () => {
+        if (input.checked && !adultContentEnabled) {
+            input.checked = false;
+            showAdultUnlockDialog(() => {
+                if (!input.isConnected) return;
+                input.checked = true;
+                applyState();
+            });
+            return;
+        }
+        applyState();
+    });
+    label.addEventListener('click', () => input.click());
+    control.append(label, switchLabel);
+    return control;
+}
+
+const TARGET_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>';
+const PRESET_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>';
 
 function createPresetsSection() {
     const section = createSection();
     const title = createTitle($t('randomPresetsTitle'));
-    section.appendChild(title);
+    title.style.margin = '0';
+    title.style.display = 'flex';
+    title.style.alignItems = 'center';
+    title.style.gap = '6px';
+    title.prepend(createTitleIconSvg(PRESET_ICON_SVG));
+    const header = DOM.div(`display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px;`);
+    header.append(title, createAdultContentControl());
+    section.appendChild(header);
 
-    const presetsContainer = DOM.div(`display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; align-items: start;`);
+    const presetsContainer = DOM.div(`display: grid; grid-template-columns: repeat(auto-fill, minmax(${PRESET_CARD_MIN_WIDTH}px, 1fr)); gap: ${PRESET_GRID_GAP}px; align-items: start;`);
+    presetsContainer.classList.add('presets-grid');
 
     Object.entries(randomPresets).forEach(([presetName, preset]) => {
-        if (presetName === '成人色情' && !window.adultContentUnlocked) {
-            return;
-        }
-
         const presetCard = document.createElement('div');
         presetCard.className = 'preset-card preset-btn';
         presetCard.dataset.presetName = presetName;
         const isSelected = currentSelectedPreset === presetName;
         
-        presetCard.style.cssText = `background: linear-gradient(135deg, rgba(30,41,59,0.9) 0%, rgba(15,23,42,0.95) 100%); border: 2px solid ${isSelected ? preset.color : preset.color + '40'}; border-radius: 8px; padding: 8px 10px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden; min-width: 0; height: 110px; display: flex; flex-direction: column; cursor: pointer; ${isSelected ?`box-shadow: 0 0 16px ${preset.color}50, inset 0 0 20px ${preset.color}15;` : ''}
+        presetCard.style.cssText = `background: linear-gradient(135deg, rgba(30,41,59,0.9) 0%, rgba(15,23,42,0.95) 100%); border: 2px solid ${isSelected ? PRESET_FRAME_COLOR : PRESET_FRAME_SOFT}; border-radius: 8px; padding: 8px 10px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden; min-width: 0; height: 92px; display: flex; flex-direction: column; cursor: pointer; ${isSelected ? `box-shadow: 0 0 16px ${PRESET_FRAME_GLOW}, inset 0 0 20px ${PRESET_FRAME_INSET};` : ''}
         `;
 
         const header = document.createElement('div');
         header.style.cssText = `display: flex; align-items: center; gap: 6px; margin-bottom: 4px;`;
 
         const icon = document.createElement('span');
-        icon.style.cssText = `font-size: 20px;`;
+        icon.style.cssText = `font-size: 14px; line-height: 1;`;
         icon.textContent = preset.icon;
 
         const name = document.createElement('span');
@@ -10669,17 +10773,15 @@ function createPresetsSection() {
 
         presetCard.addEventListener('mouseenter', () => {
             if (currentSelectedPreset !== presetName) {
-                presetCard.style.borderColor = preset.color;
-                presetCard.style.boxShadow = `0 4px 12px ${preset.color}30`;
-                presetCard.style.transform = 'translateY(-2px)';
+                presetCard.style.borderColor = PRESET_FRAME_COLOR;
+                presetCard.style.boxShadow = `0 4px 12px ${PRESET_FRAME_GLOW}`;
             }
         });
 
         presetCard.addEventListener('mouseleave', () => {
             if (currentSelectedPreset !== presetName) {
-                presetCard.style.borderColor = `${preset.color}40`;
+                presetCard.style.borderColor = PRESET_FRAME_SOFT;
                 presetCard.style.boxShadow = 'none';
-                presetCard.style.transform = 'translateY(0)';
             }
         });
 
@@ -10688,13 +10790,10 @@ function createPresetsSection() {
             
             const allCards = presetsContainer.querySelectorAll('.preset-card');
             allCards.forEach(card => {
-                const cardPresetName = card.dataset.presetName;
-                const cardPreset = randomPresets[cardPresetName];
-                const isCardSelected = currentSelectedPreset === cardPresetName;
-                
-                card.style.border = `2px solid ${isCardSelected ? cardPreset.color : cardPreset.color + '40'}`;
-                card.style.boxShadow = isCardSelected ? `0 0 16px ${cardPreset.color}50, inset 0 0 20px ${cardPreset.color}15` : 'none';
-                card.style.transform = isCardSelected ? 'translateY(-2px)' : 'translateY(0)';
+                const isCardSelected = currentSelectedPreset === card.dataset.presetName;
+
+                card.style.border = `2px solid ${isCardSelected ? PRESET_FRAME_COLOR : PRESET_FRAME_SOFT}`;
+                card.style.boxShadow = isCardSelected ? `0 0 16px ${PRESET_FRAME_GLOW}, inset 0 0 20px ${PRESET_FRAME_INSET}` : 'none';
             });
             
             applyPreset(presetName);
@@ -10714,16 +10813,15 @@ function applyPreset(presetName) {
     const preset = randomPresets[presetName];
     if (!preset) return;
     
+    const keepIncludeNSFW = randomSettings.includeNSFW === true;
+    const keepAdultCategories = JSON.parse(JSON.stringify(randomSettings.adultCategories || {}));
     randomSettings = JSON.parse(JSON.stringify(preset.settings));
-    
-    if (!randomSettings.adultCategories || Object.keys(randomSettings.adultCategories).length === 0) {
-        randomSettings.adultCategories = { ...ENABLED_ADULT_CATEGORIES };
-    }
-    
-    if (randomSettings.limitTotalTags === undefined) {
-        randomSettings.limitTotalTags = true;
-    }
-    
+    randomSettings.includeNSFW = keepIncludeNSFW;
+    normalizeAdultCategories(randomSettings, keepAdultCategories);
+    randomSettings.limitMode = 'fill';
+    normalizeLimitMode(randomSettings);
+    ensureInspirationRandomCategories();
+
     saveRandomSettings();
     
     if (!currentTagSelectorDialog) return;
@@ -10744,7 +10842,6 @@ function applyPreset(presetName) {
         if (globalSection) {
             const newGlobalSection = createGlobalSection();
             newGlobalSection.classList.add('global-section');
-            newGlobalSection.style.flex = '1';
             globalSection.parentNode.replaceChild(newGlobalSection, globalSection);
         }
     }
@@ -10753,7 +10850,13 @@ function applyPreset(presetName) {
 function createCategoriesSection() {
     const section = createSection();
     const title = createTitle($t('categoriesTitle'));
+    title.style.display = 'flex';
+    title.style.alignItems = 'center';
+    title.style.gap = '6px';
+    title.prepend(createTitleIconSvg('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'));
     section.appendChild(title);
+
+    ensureInspirationRandomCategories();
 
     const formulaGroups = {
         '常规标签': {
@@ -10790,10 +10893,16 @@ function createCategoriesSection() {
             title: $t('animals'),
             color: '#84cc16',
             categories: []
+        },
+        '灵感套装': {
+            title: $t('inspirationSetsGroup'),
+            color: '#22d3ee',
+            categories: []
         }
     };
 
     Object.keys(randomSettings.categories).forEach(categoryPath => {
+        if (!adultContentEnabled && isInspirationAdultPath(categoryPath)) return;
         const formulaElement = categoryPath.split('.')[0];
         if (formulaGroups[formulaElement]) {
             formulaGroups[formulaElement].categories.push(categoryPath);
@@ -10805,90 +10914,43 @@ function createCategoriesSection() {
         if (group.categories.length > 0) {
             const groupSection = createFormulaGroupSection(group, groupKey);
             section.appendChild(groupSection);
-            
-            if (groupKey === '动物生物' && window.adultContentUnlocked) {
-                const adultSettingsContainer = document.createElement('div');
-                adultSettingsContainer.id = 'adult-settings-container-categories';
-                adultSettingsContainer.style.cssText = `margin-top: 16px; padding: 16px; background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); border-radius: 8px; display: block;`;
-
-                const adultCategoriesContainer = document.createElement('div');
-                adultCategoriesContainer.style.cssText = `margin-top: 0;`;
-
-                const categoryGroups = {
-                    '涩影湿': {
-                        subGroups: {
-                            '性暗示': { categories: [] },
-                            '性行为': { categories: [] }
-                        }
-                    }
-                };
-
-                Object.keys(randomSettings.adultCategories).forEach(categoryPath => {
-                    const setting = randomSettings.adultCategories[categoryPath];
-                    const parts = categoryPath.split('.');
-                    const mainGroup = parts[0];
-                    const subGroup = parts[1];
-                    const itemName = parts.slice(2).join('.');
-
-                    if (categoryGroups[mainGroup] && categoryGroups[mainGroup].subGroups[subGroup]) {
-                        categoryGroups[mainGroup].subGroups[subGroup].categories.push({
-                            path: categoryPath,
-                            setting: setting,
-                            displayName: itemName || subGroup
-                        });
-                    }
-                });
-
-                const mainGroup = categoryGroups['涩影湿'];
-                const xinganShiCategories = mainGroup.subGroups['性暗示'].categories;
-                const xingxingweiCategories = mainGroup.subGroups['性行为'].categories;
-
-                if (xinganShiCategories.length > 0 || xingxingweiCategories.length > 0) {
-                    const subGroupTitle = document.createElement('div');
-                    subGroupTitle.classList.add('nsfw-group-title');
-                    subGroupTitle.textContent = $t('nsfw');
-                    subGroupTitle.style.cssText = `color: #f87171; font-size: 14px; font-weight: 600; margin: 0 0 8px 0; text-shadow: 0 0 8px #f8717140; border-bottom: 1px solid #f8717140; padding-bottom: 4px;`;
-                    adultCategoriesContainer.appendChild(subGroupTitle);
-
-                    const groupGrid = document.createElement('div');
-                    groupGrid.style.cssText = `display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, auto); gap: 8px; margin-bottom: 12px;`;
-
-                    xinganShiCategories.forEach(({ path, setting }) => {
-                        const categoryItem = createCategorySettingItem(path, setting, '#f87171');
-                        groupGrid.appendChild(categoryItem);
-                    });
-
-                    xingxingweiCategories.forEach(({ path, setting }) => {
-                        const categoryItem = createCategorySettingItem(path, setting, '#f87171');
-                        groupGrid.appendChild(categoryItem);
-                    });
-
-                    adultCategoriesContainer.appendChild(groupGrid);
-                }
-
-                adultSettingsContainer.appendChild(adultCategoriesContainer);
-                section.appendChild(adultSettingsContainer);
-            }
         }
     });
+
+    const adultGroup = {
+        title: $t('nsfw'),
+        color: '#f87171',
+        categories: Object.keys(randomSettings.adultCategories || {})
+    };
+    if (adultGroup.categories.length > 0) {
+        section.appendChild(createFormulaGroupSection(adultGroup, '涩影湿', 'adultCategories'));
+    }
+
+    updateAdultSettingsState(section);
 
     return section;
 }
 
-function createFormulaGroupSection(group, groupKey) {
-    const groupSection = DOM.div(`background: rgba(30,41,59,0.3); border: 1px solid ${group.color}40; border-radius: 8px; padding: 12px; margin-bottom: 12px;`);
+function createFormulaGroupSection(group, groupKey, settingsKey = 'categories') {
+    const groupSection = DOM.div(`background: rgba(30,41,59,0.3); border: 1px solid ${group.color}40; border-radius: 8px; padding: 10px; margin-bottom: 10px;`);
+    if (settingsKey === 'adultCategories') {
+        groupSection.classList.add('adult-categories-section');
+    }
 
     const groupTitle = document.createElement('h4');
     groupTitle.classList.add('formula-group-title');
     groupTitle.dataset.groupKey = groupKey;
     groupTitle.textContent = group.title;
-    groupTitle.style.cssText = `color: ${group.color}; font-size: 14px; font-weight: 600; margin: 0 0 12px 0; padding-bottom: 8px; border-bottom: 1px solid ${group.color}30;`;
+    groupTitle.style.cssText = `color: ${group.color}; font-size: 14px; font-weight: 600; margin: 0 0 8px 0; padding-bottom: 6px; border-bottom: 1px solid ${group.color}30;`;
 
     const grid = DOM.div(`display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 8px;`);
 
     group.categories.forEach(categoryPath => {
-        const setting = randomSettings.categories[categoryPath];
-        const item = createCategorySettingItem(categoryPath, setting, group.color);
+        const setting = randomSettings[settingsKey][categoryPath];
+        const item = createCategorySettingItem(categoryPath, setting, group.color, settingsKey);
+        if (settingsKey === 'categories' && isInspirationAdultPath(categoryPath)) {
+            item.classList.add('adult-category-item');
+        }
         grid.appendChild(item);
     });
 
@@ -10897,15 +10959,73 @@ function createFormulaGroupSection(group, groupKey) {
     return groupSection;
 }
 
-function createCategorySettingItem(categoryPath, setting, themeColor = '#60a5fa') {
-    const item = DOM.div(`background: rgba(30,41,59,0.5); border: 1px solid rgba(71,85,105,0.5); border-radius: 6px; padding: 12px; display: flex; align-items: center; gap: 12px;`);
+const THEMED_NUMBER_STYLES_ID = 'zhiai-themed-number-styles';
+
+function ensureThemedNumberStyles() {
+    if (document.getElementById(THEMED_NUMBER_STYLES_ID)) return;
+    const style = document.createElement('style');
+    style.id = THEMED_NUMBER_STYLES_ID;
+    style.textContent = `
+.zh-num { position: relative; display: inline-flex; align-items: center; flex: none; }
+.zh-num__input { -moz-appearance: textfield; appearance: textfield; }
+.zh-num__input::-webkit-outer-spin-button,
+.zh-num__input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.zh-num__stepper { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 1px; }
+.zh-num__btn { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 10px; padding: 0; border: none; border-radius: 3px; background: transparent; color: ${ZT.textDim}; cursor: pointer; transition: color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}; }
+.zh-num__btn:hover { color: ${ZT.textBright}; background: ${ZT.glassHover}; }
+.zh-num__btn:active { color: ${ZT.primaryLight}; background: ${ZT.chip}; }
+.zh-num__input:disabled + .zh-num__stepper .zh-num__btn { pointer-events: none; opacity: 0.4; }
+`;
+    document.head.appendChild(style);
+}
+
+function createThemedNumberField({ value, min, max, step = 1, width = 'calc(27px + 2ch)' }) {
+    ensureThemedNumberStyles();
+
+    const wrap = DOM.div('');
+    wrap.classList.add('zh-num');
+
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = String(min);
+    input.max = String(max);
+    input.step = String(step);
+    input.value = value;
+    input.classList.add('zh-num__input');
+    input.style.cssText = `width: ${width}; height: 26px; padding: 0 20px 0 6px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-family: ${ZS.font}; font-size: ${ZF.label}; box-sizing: border-box; outline: none;`;
+
+    const stepper = DOM.div('');
+    stepper.classList.add('zh-num__stepper');
+    [true, false].forEach(isUp => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.tabIndex = -1;
+        btn.setAttribute('aria-hidden', 'true');
+        btn.classList.add('zh-num__btn');
+        btn.innerHTML = '<svg viewBox="0 0 10 6" width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'
+            + '<polyline points="' + (isUp ? '1 5 5 1 9 5' : '1 1 5 5 9 1') + '"/></svg>';
+        btn.onmousedown = (e) => e.preventDefault();
+        btn.onclick = () => {
+            if (isUp) input.stepUp(); else input.stepDown();
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        stepper.appendChild(btn);
+    });
+
+    wrap.append(input, stepper);
+    return { wrap, input };
+}
+
+function createCategorySettingItem(categoryPath, setting, themeColor = '#60a5fa', settingsKey = 'categories') {
+    const item = DOM.div(`background: rgba(30,41,59,0.5); border: 1px solid rgba(71,85,105,0.5); border-radius: 6px; padding: 10px; display: flex; align-items: center; gap: 10px;`);
 
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.checked = setting.enabled;
     checkbox.style.cssText = `width: 16px; height: 16px; cursor: pointer;`;
     checkbox.onchange = () => {
-        randomSettings.categories[categoryPath].enabled = checkbox.checked;
+        randomSettings[settingsKey][categoryPath].enabled = checkbox.checked;
         saveRandomSettings();
     };
 
@@ -10914,22 +11034,47 @@ function createCategorySettingItem(categoryPath, setting, themeColor = '#60a5fa'
     name.dataset.categoryPath = categoryPath;
     const displayName = categoryPath.split('.').pop();
     name.textContent = $tc(displayName);
-    name.style.cssText = `color: ${themeColor}; font-size: 13px; font-weight: 500; flex: 1; min-width: 0;`;
+    name.style.cssText = `color: ${themeColor}; font-size: 13px; font-weight: 500; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`;
+
+    let nameTipTimer = null;
+    let nameTip = null;
+    const hideNameTip = () => {
+        clearTimeout(nameTipTimer);
+        if (!nameTip) return;
+        const tip = nameTip;
+        nameTip = null;
+        tip.style.opacity = '0';
+        setTimeout(() => {
+            if (tip.parentNode) tip.parentNode.removeChild(tip);
+        }, 200);
+    };
+    name.addEventListener('mouseenter', () => {
+        clearTimeout(nameTipTimer);
+        nameTipTimer = setTimeout(() => {
+            if (name.scrollWidth <= name.clientWidth) return;
+            hideNameTip();
+            nameTip = createTooltip(name.textContent);
+            document.body.appendChild(nameTip);
+            const rect = name.getBoundingClientRect();
+            const left = rect.left + (rect.width / 2) - (nameTip.offsetWidth / 2);
+            nameTip.style.left = Math.max(8, Math.min(window.innerWidth - nameTip.offsetWidth - 8, left)) + 'px';
+            nameTip.style.top = rect.top + 'px';
+            requestAnimationFrame(() => {
+                if (nameTip) nameTip.style.opacity = '1';
+            });
+        }, 280);
+    });
+    name.addEventListener('mouseleave', hideNameTip);
 
     const weightLabel = document.createElement('span');
     weightLabel.classList.add('weight-label');
     weightLabel.textContent = $t('weight') + ':';
     weightLabel.style.cssText = STYLES.label;
 
-    const weightInput = document.createElement('input');
-    weightInput.type = 'number';
-    weightInput.min = '0';
-    weightInput.max = '10';
-    weightInput.step = '0.1';
-    weightInput.value = setting.weight;
-    weightInput.style.cssText = STYLES.input;
+    const weightField = createThemedNumberField({ value: setting.weight, min: 0, max: 10, step: 0.1, width: 'calc(27px + 3ch)' });
+    const weightInput = weightField.input;
     weightInput.onchange = () => {
-        randomSettings.categories[categoryPath].weight = parseFloat(weightInput.value) || 0;
+        randomSettings[settingsKey][categoryPath].weight = parseFloat(weightInput.value) || 0;
         saveRandomSettings();
     };
 
@@ -10938,142 +11083,186 @@ function createCategorySettingItem(categoryPath, setting, themeColor = '#60a5fa'
     countLabel.textContent = $t('count') + ':';
     countLabel.style.cssText = STYLES.label;
 
-    const countInput = document.createElement('input');
-    countInput.type = 'number';
-    countInput.min = '0';
-    countInput.max = '10';
-    countInput.value = setting.count;
-    countInput.style.cssText = STYLES.input;
+    const countField = createThemedNumberField({ value: setting.count, min: 0, max: 10, step: 1, width: 'calc(27px + 3ch)' });
+    const countInput = countField.input;
     countInput.onchange = () => {
-        randomSettings.categories[categoryPath].count = parseInt(countInput.value) || 0;
+        randomSettings[settingsKey][categoryPath].count = parseInt(countInput.value) || 0;
         saveRandomSettings();
     };
 
     item.appendChild(checkbox);
     item.appendChild(name);
     item.appendChild(weightLabel);
-    item.appendChild(weightInput);
+    item.appendChild(weightField.wrap);
     item.appendChild(countLabel);
-    item.appendChild(countInput);
+    item.appendChild(countField.wrap);
 
     return item;
 }
 
+function ensureTargetSliderStyles() {
+    if (document.getElementById('zh-target-slider-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'zh-target-slider-styles';
+    style.textContent = `
+.zh-target-range { position: relative; height: 24px; }
+.zh-target-track, .zh-target-fill { position: absolute; top: 50%; transform: translateY(-50%); height: 6px; border-radius: 999px; pointer-events: none; }
+.zh-target-track { left: 0; right: 0; background: rgba(59, 130, 246, 0.18); }
+.zh-target-fill { background: #3b82f6; }
+.zh-target-range input[type="range"] { position: absolute; left: 0; top: 0; width: 100%; height: 24px; margin: 0; padding: 0; background: transparent; -webkit-appearance: none; appearance: none; pointer-events: none; }
+.zh-target-range input[type="range"]:focus { outline: none; }
+.zh-target-range input[type="range"]::-webkit-slider-runnable-track { height: 24px; background: transparent; }
+.zh-target-range input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: 4px; border-radius: 50%; background: #f8fafc; border: 2px solid #3b82f6; box-shadow: 0 1px 4px rgba(2, 6, 23, 0.5); cursor: pointer; pointer-events: auto; }
+.zh-target-range input[type="range"]::-moz-range-track { height: 24px; background: transparent; border: none; }
+.zh-target-range input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #f8fafc; border: 2px solid #3b82f6; box-shadow: 0 1px 4px rgba(2, 6, 23, 0.5); cursor: pointer; pointer-events: auto; }
+`;
+    document.head.appendChild(style);
+}
+
+function createTargetSlider() {
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = String(TARGET_RANGE_MIN);
+    slider.max = String(TARGET_RANGE_MAX);
+    slider.step = '1';
+    return slider;
+}
+
+function createTargetNumberInput() {
+    return createThemedNumberField({ value: TARGET_RANGE_MIN, min: TARGET_RANGE_MIN, max: TARGET_RANGE_MAX, step: 1, width: 'calc(27px + 3ch)' });
+}
+
 function createGlobalSection() {
+    ensureTargetSliderStyles();
+
     const section = createSection('section', 'global-section');
-    const title = createTitle($t('randomPresetsTitle'));
+    const targetTitle = createTitle($t('targetSectionTitle'));
+    targetTitle.style.display = 'flex';
+    targetTitle.style.alignItems = 'center';
+    targetTitle.style.gap = '6px';
+    targetTitle.prepend(createTitleIconSvg(TARGET_ICON_SVG));
+    section.appendChild(targetTitle);
 
-    const toggleContainer = document.createElement('div');
-    toggleContainer.classList.add('limit-toggle');
-    toggleContainer.style.cssText = `display: flex; align-items: center; gap: 12px; margin-bottom: 12px;`;
+    normalizeLimitMode(randomSettings);
 
-    const toggleLabel = document.createElement('span');
-    toggleLabel.classList.add('limit-label');
-    toggleLabel.textContent = randomSettings.limitTotalTags !== false ? $t('limitTotalEnabled') : $t('limitTotalDisabled');
-    toggleLabel.style.cssText = `color: ${randomSettings.limitTotalTags !== false ? '#22c55e' : '#94a3b8'}; font-size: 12px; font-weight: 500; flex: 1;`;
+    // 三态模式切换
+    const chipsRow = DOM.div(`display: flex; gap: 8px; flex-wrap: wrap;`);
+    const chipSpecs = [
+        { mode: 'none', labelKey: 'modeNone' },
+        { mode: 'fill', labelKey: 'modeFill' },
+        { mode: 'exact', labelKey: 'modeExact' }
+    ];
+    const chips = new Map();
+    chipSpecs.forEach(spec => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.textContent = $t(spec.labelKey);
+        chip.style.cssText = `padding: 5px 14px; border-radius: 999px; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 600; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing};`;
+        chip.addEventListener('click', () => {
+            randomSettings.limitMode = spec.mode;
+            renderMode();
+            updateUI();
+            saveRandomSettings();
+        });
+        chips.set(spec.mode, chip);
+        chipsRow.appendChild(chip);
+    });
 
-    const toggleSwitch = document.createElement('label');
-    toggleSwitch.style.cssText = `position: relative; display: inline-block; width: 44px; height: 24px; cursor: pointer;`;
+    const preview = document.createElement('div');
+    preview.style.cssText = `color: ${ZT.primaryLight}; font-size: ${ZF.label}; font-weight: 600; white-space: nowrap; margin-bottom: 8px; padding-top: 8px; border-top: 1px solid ${ZT.border};`;
 
-    const toggleInput = document.createElement('input');
-    toggleInput.type = 'checkbox';
-    toggleInput.checked = randomSettings.limitTotalTags !== false;
-    toggleInput.style.cssText = `opacity: 0; width: 0; height: 0;`;
+    const controlRow = DOM.div(`display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;`);
+    controlRow.append(chipsRow);
 
-    const toggleSlider = document.createElement('span');
-    toggleSlider.style.cssText = `position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: ${randomSettings.limitTotalTags !== false ? '#3b82f6' : '#475569'}; transition: 0.3s; border-radius: 24px;`;
+    const sliderWrap = DOM.div(`position: relative; flex: 1 1 auto; min-width: 120px; max-width: 220px; height: 24px;`);
+    sliderWrap.classList.add('zh-target-range');
+    const track = DOM.div(`position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); height: 6px; border-radius: 999px; background: ${ZT.glassHover}; pointer-events: none;`);
+    const fill = DOM.div(`position: absolute; top: 50%; transform: translateY(-50%); height: 6px; border-radius: 999px; background: ${ZT.primary}; pointer-events: none;`);
+    const minSlider = createTargetSlider();
+    const maxSlider = createTargetSlider();
+    sliderWrap.append(track, fill, minSlider, maxSlider);
 
-    const toggleDot = document.createElement('span');
-    toggleDot.style.cssText = `position: absolute; content: ""; height: 18px; width: 18px; left: ${randomSettings.limitTotalTags !== false ? '23px' : '3px'}; bottom: 3px; background-color: white; transition: 0.3s; border-radius: 50%;`;
+    const minLabel = DOM.div(`color: ${ZT.textDim}; font-size: ${ZF.label};`);
+    minLabel.textContent = $t('targetMin');
+    const maxLabel = DOM.div(`color: ${ZT.textDim}; font-size: ${ZF.label};`);
+    maxLabel.textContent = $t('targetMax');
+    const minField = createTargetNumberInput();
+    const maxField = createTargetNumberInput();
+    const minInput = minField.input;
+    const maxInput = maxField.input;
 
-    toggleSlider.appendChild(toggleDot);
-    toggleSwitch.appendChild(toggleInput);
-    toggleSwitch.appendChild(toggleSlider);
+    const minGroup = DOM.div(`display: flex; align-items: center; gap: 6px; flex: none;`);
+    minGroup.append(minLabel, minField.wrap);
+    const maxGroup = DOM.div(`display: flex; align-items: center; gap: 6px; flex: none;`);
+    maxGroup.append(maxField.wrap, maxLabel);
 
-    const toggleDesc = document.createElement('span');
-    toggleDesc.textContent = randomSettings.limitTotalTags !== false ? $t('enabled') : 'Disabled';
-    toggleDesc.style.cssText = `color: ${randomSettings.limitTotalTags !== false ? '#22c55e' : '#94a3b8'}; font-size: 12px; font-weight: 500;`;
+    const rangeRow = DOM.div(`display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-bottom: 6px;`);
+    rangeRow.append(minGroup, sliderWrap, maxGroup);
 
-    const rangeContainer = DOM.div(`display: flex; align-items: center; gap: 12px; margin-bottom: 12px;`);
+    const hint = DOM.div(`color: ${ZT.textFaint}; font-size: ${ZF.micro}; line-height: ${ZF.lhTight}; margin-bottom: 6px;`);
 
-    const rangeLabel = document.createElement('span');
-    rangeLabel.classList.add('total-tags-label');
-    rangeLabel.textContent = $t('totalTags') + ':';
-    rangeLabel.style.cssText = STYLES.textLight;
-
-    const minInput = document.createElement('input');
-    minInput.type = 'number';
-    minInput.min = '1';
-    minInput.max = '50';
-    minInput.value = randomSettings.totalTagsRange?.min || 15;
-    minInput.disabled = randomSettings.limitTotalTags === false;
-    minInput.style.cssText = STYLES.input + ` opacity: ${randomSettings.limitTotalTags !== false ? '1' : '0.5'};`;
-    minInput.onchange = () => {
-        if (!randomSettings.totalTagsRange) randomSettings.totalTagsRange = { min: 15, max: 25 };
-        randomSettings.totalTagsRange.min = parseInt(minInput.value) || 1;
-        saveRandomSettings();
+    const updateUI = () => {
+        const { min, max } = randomSettings.totalTagsRange;
+        minSlider.value = String(min);
+        maxSlider.value = String(max);
+        minInput.value = String(min);
+        maxInput.value = String(max);
+        const span = TARGET_RANGE_MAX - TARGET_RANGE_MIN;
+        fill.style.left = `${((min - TARGET_RANGE_MIN) / span) * 100}%`;
+        fill.style.width = `${((max - min) / span) * 100}%`;
+        preview.textContent = $t('targetPreview').replace('{min}', min).replace('{max}', max);
     };
 
-    const separator = document.createElement('span');
-    separator.textContent = '-';
-    separator.style.cssText = STYLES.label.replace('12px', '14px');
-
-    const maxInput = document.createElement('input');
-    maxInput.type = 'number';
-    maxInput.min = '1';
-    maxInput.max = '50';
-    maxInput.value = randomSettings.totalTagsRange?.max || 25;
-    maxInput.disabled = randomSettings.limitTotalTags === false;
-    maxInput.style.cssText = STYLES.input + ` opacity: ${randomSettings.limitTotalTags !== false ? '1' : '0.5'};`;
-    maxInput.onchange = () => {
-        if (!randomSettings.totalTagsRange) randomSettings.totalTagsRange = { min: 15, max: 25 };
-        randomSettings.totalTagsRange.max = parseInt(maxInput.value) || 1;
-        saveRandomSettings();
+    const renderMode = () => {
+        chips.forEach((chip, mode) => {
+            const active = mode === randomSettings.limitMode;
+            chip.style.border = `1px solid ${active ? ZT.primary : ZT.border}`;
+            chip.style.background = active ? ZT.chip : 'transparent';
+            chip.style.color = active ? ZT.chipInk : ZT.textDim;
+        });
+        const disabled = randomSettings.limitMode === 'none';
+        preview.style.display = disabled ? 'none' : '';
+        rangeRow.style.opacity = disabled ? '0.4' : '1';
+        rangeRow.style.pointerEvents = disabled ? 'none' : 'auto';
+        minSlider.disabled = disabled;
+        maxSlider.disabled = disabled;
+        minInput.disabled = disabled;
+        maxInput.disabled = disabled;
+        hint.textContent = $t({ none: 'targetHintNone', fill: 'targetHintFill', exact: 'targetHintExact' }[randomSettings.limitMode]);
     };
 
-    toggleInput.onchange = () => {
-        randomSettings.limitTotalTags = toggleInput.checked;
-        toggleSlider.style.backgroundColor = toggleInput.checked ? '#3b82f6' : '#475569';
-        toggleDot.style.left = toggleInput.checked ? '23px' : '3px';
-        toggleDesc.textContent = toggleInput.checked ? $t('enabled') : 'Disabled';
-        toggleDesc.style.color = toggleInput.checked ? '#22c55e' : '#94a3b8';
-        toggleLabel.textContent = toggleInput.checked ? $t('limitTotalEnabled') : $t('limitTotalDisabled');
-        toggleLabel.style.color = toggleInput.checked ? '#22c55e' : '#94a3b8';
-        
-        minInput.disabled = !toggleInput.checked;
-        maxInput.disabled = !toggleInput.checked;
-        minInput.style.opacity = toggleInput.checked ? '1' : '0.5';
-        maxInput.style.opacity = toggleInput.checked ? '1' : '0.5';
-        
-        saveRandomSettings();
+    const setRange = (min, max, persist) => {
+        const safeMin = Number.isFinite(min) ? Math.round(min) : randomSettings.totalTagsRange.min;
+        const safeMax = Number.isFinite(max) ? Math.round(max) : randomSettings.totalTagsRange.max;
+        const nextMin = Math.max(TARGET_RANGE_MIN, Math.min(safeMax, safeMin));
+        const nextMax = Math.min(TARGET_RANGE_MAX, Math.max(nextMin, safeMax));
+        randomSettings.totalTagsRange = { min: nextMin, max: nextMax };
+        updateUI();
+        if (persist) saveRandomSettings();
     };
 
-    toggleContainer.appendChild(toggleLabel);
-    toggleContainer.appendChild(toggleSwitch);
-    toggleContainer.appendChild(toggleDesc);
+    minSlider.addEventListener('input', () => {
+        setRange(Number(minSlider.value), randomSettings.totalTagsRange.max, false);
+    });
+    maxSlider.addEventListener('input', () => {
+        setRange(randomSettings.totalTagsRange.min, Number(maxSlider.value), false);
+    });
+    minSlider.addEventListener('change', () => saveRandomSettings());
+    maxSlider.addEventListener('change', () => saveRandomSettings());
+    minInput.addEventListener('change', () => {
+        setRange(Number(minInput.value), randomSettings.totalTagsRange.max, true);
+    });
+    maxInput.addEventListener('change', () => {
+        setRange(randomSettings.totalTagsRange.min, Number(maxInput.value), true);
+    });
 
-    rangeContainer.appendChild(rangeLabel);
-    rangeContainer.appendChild(minInput);
-    rangeContainer.appendChild(separator);
-    rangeContainer.appendChild(maxInput);
+    section.appendChild(controlRow);
+    section.appendChild(hint);
+    section.appendChild(preview);
+    section.appendChild(rangeRow);
 
-    const descContainer = DOM.div(`margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(59,130,246,0.2);`);
-
-    const descText = document.createElement('p');
-    descText.innerHTML = `
-        <span style="color: #94a3b8; font-size: 12px; line-height: 1.5;">
-            <strong style="color: #fcd34d;">${$t('limitTotalEnabled').split('：')[0]}:</strong> ${$t('limitTotalEnabled').split('：')[1]}<br>
-            <strong style="color: #94a3b8;">${$t('limitTotalDisabled').split('：')[0]}:</strong> ${$t('limitTotalDisabled').split('：')[1]}
-        </span>
-    `;
-    descText.style.margin = '0';
-
-    descContainer.appendChild(descText);
-
-    section.appendChild(title);
-    section.appendChild(toggleContainer);
-    section.appendChild(rangeContainer);
-    section.appendChild(descContainer);
+    updateUI();
+    renderMode();
     return section;
 }
 

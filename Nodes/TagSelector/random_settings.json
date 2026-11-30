@@ -2,27 +2,27 @@
   "categories": {
     "常规标签.画质": {
       "enabled": true,
-      "weight": 3,
-      "count": 1
+      "weight": 4,
+      "count": 2
     },
     "常规标签.摄影": {
       "enabled": true,
-      "weight": 2,
+      "weight": 4,
       "count": 1
     },
     "常规标签.构图": {
       "enabled": true,
-      "weight": 2,
+      "weight": 4,
       "count": 1
     },
     "常规标签.光影": {
       "enabled": true,
-      "weight": 2,
+      "weight": 4,
       "count": 1
     },
     "艺术题材.艺术家风格": {
       "enabled": true,
-      "weight": 1,
+      "weight": 2,
       "count": 1
     },
     "艺术题材.艺术流派": {
@@ -32,12 +32,12 @@
     },
     "艺术题材.技法形式": {
       "enabled": true,
-      "weight": 1,
+      "weight": 2,
       "count": 1
     },
     "艺术题材.媒介与效果": {
       "enabled": true,
-      "weight": 1,
+      "weight": 2,
       "count": 1
     },
     "艺术题材.装饰图案": {
@@ -47,7 +47,7 @@
     },
     "艺术题材.色彩与质感": {
       "enabled": true,
-      "weight": 1,
+      "weight": 3,
       "count": 1
     },
     "人物类.角色.动漫角色": {
@@ -72,42 +72,42 @@
     },
     "人物类.外貌与特征": {
       "enabled": true,
-      "weight": 3,
+      "weight": 4,
       "count": 2
     },
     "人物类.人设.职业": {
       "enabled": true,
-      "weight": 1,
+      "weight": 2,
       "count": 1
     },
     "人物类.人设.性别/年龄": {
       "enabled": true,
-      "weight": 2,
+      "weight": 3,
       "count": 1
     },
     "人物类.人设.胸部": {
       "enabled": true,
-      "weight": 3,
+      "weight": 2,
       "count": 1
     },
     "人物类.人设.脸型": {
       "enabled": true,
-      "weight": 1,
+      "weight": 3,
       "count": 1
     },
     "人物类.人设.鼻子": {
       "enabled": true,
-      "weight": 1,
+      "weight": 2,
       "count": 1
     },
     "人物类.人设.嘴巴": {
       "enabled": true,
-      "weight": 2,
+      "weight": 3,
       "count": 1
     },
     "人物类.人设.皮肤": {
       "enabled": true,
-      "weight": 1,
+      "weight": 3,
       "count": 1
     },
     "人物类.人设.体型": {
@@ -117,32 +117,32 @@
     },
     "人物类.人设.眉毛": {
       "enabled": true,
-      "weight": 1,
+      "weight": 3,
       "count": 1
     },
     "人物类.人设.头发": {
       "enabled": true,
-      "weight": 2,
+      "weight": 4,
       "count": 1
     },
     "人物类.人设.眼睛": {
       "enabled": true,
-      "weight": 2,
+      "weight": 4,
       "count": 1
     },
     "人物类.人设.瞳孔": {
       "enabled": true,
-      "weight": 1,
+      "weight": 3,
       "count": 1
     },
     "人物类.服饰": {
       "enabled": true,
-      "weight": 2,
-      "count": 1
+      "weight": 4,
+      "count": 2
     },
     "人物类.服饰.常服": {
       "enabled": true,
-      "weight": 1,
+      "weight": 3,
       "count": 1
     },
     "人物类.服饰.泳装": {
@@ -152,32 +152,32 @@
     },
     "人物类.服饰.运动装": {
       "enabled": true,
-      "weight": 1,
+      "weight": 2,
       "count": 1
     },
     "人物类.服饰.内衣": {
-      "enabled": true,
-      "weight": 3,
+      "enabled": false,
+      "weight": 1,
       "count": 1
     },
     "人物类.服饰.配饰": {
       "enabled": true,
-      "weight": 1,
+      "weight": 3,
       "count": 1
     },
     "人物类.服饰.鞋类": {
       "enabled": true,
-      "weight": 1,
-      "count": 1
-    },
-    "人物类.服饰.睡衣": {
-      "enabled": true,
       "weight": 2,
       "count": 1
     },
-    "人物类.服饰.帽子": {
+    "人物类.服饰.睡衣": {
       "enabled": false,
       "weight": 1,
+      "count": 1
+    },
+    "人物类.服饰.帽子": {
+      "enabled": true,
+      "weight": 2,
       "count": 1
     },
     "人物类.服饰.制服COS": {
@@ -186,23 +186,23 @@
       "count": 1
     },
     "人物类.服饰.传统服饰": {
-      "enabled": false,
-      "weight": 1,
+      "enabled": true,
+      "weight": 2,
       "count": 1
     },
     "动作/表情.姿态动作": {
       "enabled": true,
-      "weight": 3,
+      "weight": 4,
       "count": 1
     },
     "动作/表情.多人互动": {
-      "enabled": true,
-      "weight": 2,
+      "enabled": false,
+      "weight": 1,
       "count": 1
     },
     "动作/表情.手部": {
       "enabled": true,
-      "weight": 2,
+      "weight": 3,
       "count": 1
     },
     "动作/表情.腿部": {
@@ -212,17 +212,17 @@
     },
     "动作/表情.眼神": {
       "enabled": true,
-      "weight": 2,
+      "weight": 3,
       "count": 1
     },
     "动作/表情.表情": {
       "enabled": true,
-      "weight": 3,
+      "weight": 4,
       "count": 1
     },
     "动作/表情.嘴型": {
       "enabled": true,
-      "weight": 2,
+      "weight": 3,
       "count": 1
     },
     "道具.翅膀": {
@@ -247,52 +247,52 @@
     },
     "场景类.光线环境": {
       "enabled": true,
-      "weight": 2,
+      "weight": 4,
       "count": 1
     },
     "场景类.情感与氛围": {
       "enabled": true,
-      "weight": 2,
+      "weight": 3,
       "count": 1
     },
     "场景类.背景环境": {
       "enabled": true,
-      "weight": 1,
+      "weight": 3,
       "count": 1
     },
     "场景类.反射效果": {
-      "enabled": false,
-      "weight": 1,
+      "enabled": true,
+      "weight": 3,
       "count": 1
     },
     "场景类.室外": {
-      "enabled": false,
-      "weight": 1,
+      "enabled": true,
+      "weight": 3,
       "count": 1
     },
     "场景类.城市": {
-      "enabled": false,
-      "weight": 1,
-      "count": 1
-    },
-    "场景类.建筑": {
-      "enabled": false,
-      "weight": 1,
-      "count": 1
-    },
-    "场景类.室内装饰": {
       "enabled": true,
       "weight": 2,
       "count": 1
     },
+    "场景类.建筑": {
+      "enabled": true,
+      "weight": 2,
+      "count": 1
+    },
+    "场景类.室内装饰": {
+      "enabled": true,
+      "weight": 3,
+      "count": 1
+    },
     "场景类.自然景观": {
-      "enabled": false,
-      "weight": 1,
+      "enabled": true,
+      "weight": 2,
       "count": 1
     },
     "场景类.人造景观": {
-      "enabled": false,
-      "weight": 1,
+      "enabled": true,
+      "weight": 2,
       "count": 1
     },
     "动物生物.动物": {
@@ -309,13 +309,31 @@
       "enabled": false,
       "weight": 1,
       "count": 1
+    },
+    "灵感套装.智爱精选": {
+      "enabled": false,
+      "weight": 1,
+      "count": 1
+    },
+    "灵感套装.KOOK精选": {
+      "enabled": false,
+      "weight": 1,
+      "count": 1
+    },
+    "灵感套装.成人题材": {
+      "enabled": false,
+      "weight": 1,
+      "count": 1
     }
   },
+  "excludedCategories": [
+    "自定义"
+  ],
   "adultCategories": {
     "涩影湿.性暗示": {
       "enabled": true,
-      "weight": 2,
-      "count": 1
+      "weight": 10,
+      "count": 10
     },
     "涩影湿.性行为.性行为类型": {
       "enabled": true,
@@ -353,14 +371,10 @@
       "count": 1
     }
   },
-  "excludedCategories": [
-    "自定义",
-    "灵感套装"
-  ],
-  "includeNSFW": true,
+  "includeNSFW": false,
+  "limitMode": "fill",
   "totalTagsRange": {
-    "min": 15,
-    "max": 25
-  },
-  "limitTotalTags": true
+    "min": 16,
+    "max": 24
+  }
 }

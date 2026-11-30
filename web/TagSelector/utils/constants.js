@@ -98,21 +98,9 @@ const commonStyles = {
     }
 };
 
-const DISABLED_ADULT_CATEGORIES = {
-    "性行为": true,
-    "性暗示": true,
-    "性行为类型": true,
-    "身体部位": true,
-    "道具与玩具": true,
-    "涩影湿": true
-};
-
-const ENABLED_ADULT_CATEGORIES = {};
-
 const PRESET_KEY_MAP = {
-    "默认预设": "defaultPreset",
+    "自定义": "customPreset",
     "人物肖像": "portrait",
-    "全身人物": "fullBody",
     "风景场景": "landscape",
     "艺术创作": "artCreation",
     "太空科幻": "spaceSciFi",
@@ -124,8 +112,7 @@ const PRESET_KEY_MAP = {
     "艺术写真": "artPhoto",
     "电影海报": "moviePoster",
     "电商产品": "ecommerce",
-    "萌宠": "cutePets",
-    "成人色情": "adult"
+    "萌宠": "cutePets"
 };
 
 export {
@@ -135,7 +122,5 @@ export {
     errorLog,
     STYLES,
     commonStyles,
-    DISABLED_ADULT_CATEGORIES,
-    ENABLED_ADULT_CATEGORIES,
     PRESET_KEY_MAP
 };

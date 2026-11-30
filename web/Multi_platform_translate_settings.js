@@ -31,15 +31,16 @@ const i18n = {
         saveSuccess: "配置保存成功！",
         saveFailed: "配置保存失败，请重试。",
         settingsTip: "翻译平台配置管理",
+        free: "智爱内置",
         baidu: "百度翻译",
         aliyun: "阿里云翻译",
         youdao: "有道翻译",
-        zhipu: "智谱AI翻译",
         google: "谷歌翻译",
+        freeDesc: "无需 API Key 的内置翻译服务，自动在免密钥通道间回退，适合即开即用。（*有可能出现不稳定的情况）",
+        freeNotice: "该平台无需填写任何配置，直接在节点中将「翻译平台」选择为「智爱内置」即可使用。",
         baiduDesc: "百度翻译API，支持多种语言互译，需要注册百度翻译开放平台获取API密钥。免费额度：标准版5万字符/月，高级版100万字符/月（需个人认证）",
         aliyunDesc: "阿里云翻译API，企业级翻译服务，支持多种语言和领域。免费额度：100万字符/月。",
         youdaoDesc: "有道翻译API，基于神经网络翻译技术，提供高质量翻译。免费额度：赠送50元的体验金。",
-        zhipuDesc: "智谱AI翻译API，基于大语言模型技术，提供高质量翻译服务，需要智谱AI开放平台API密钥。免费额度：新用户默认获得每月一定数量的免费额度。",
         googleDesc: "谷歌翻译免费使用，无需API密钥。",
         model: "模型"
     },
@@ -71,15 +72,16 @@ const i18n = {
         saveSuccess: "Configuration saved successfully!",
         saveFailed: "Failed to save configuration, please try again.",
         settingsTip: "Translation platform configuration",
+        free: "Zhi.AI Built-in",
         baidu: "Baidu Translate",
         aliyun: "Aliyun Translate",
         youdao: "Youdao Translate",
-        zhipu: "Zhipu AI Translate",
         google: "Google Translate",
+        freeDesc: "Built-in translation service with no API key required, automatically falling back between key-free channels. Ready to use out of the box. (*Occasional instability is possible.)",
+        freeNotice: "No configuration is needed for this platform. Just pick \"Zhi.AI Built-in\" as the translation platform on the node.",
         baiduDesc: "Baidu Translate API supports multiple languages. Requires API key from Baidu Translate Open Platform. Free tier: 50K chars/month (Standard), 1M chars/month (Advanced with verification).",
         aliyunDesc: "Aliyun Translation API provides enterprise-level translation service supporting multiple languages and domains. Free tier: 1M chars/month.",
         youdaoDesc: "Youdao Translation API uses neural network technology for high-quality translation. Free tier: 50 CNY trial credit.",
-        zhipuDesc: "Zhipu AI Translation API uses large language model technology for high-quality translation. Requires API key from Zhipu AI Open Platform. Free tier available for new users.",
         googleDesc: "Google Translate Free to use, no API key required.",
         model: "Model"
     }
@@ -98,6 +100,7 @@ function $t(key) {
 const TITLE_ICON_SIZE = 24;
 const TITLE_ICON_GAP = 4;
 const TITLE_ICON_MARGIN = 4;
+const SUPPORTED_PLATFORMS = ["baidu", "aliyun", "youdao", "google", "free"];
 
 function settingsIconLeft(node) {
     return node.size[0] - TITLE_ICON_SIZE - TITLE_ICON_MARGIN - TITLE_ICON_SIZE - TITLE_ICON_GAP;
@@ -383,10 +386,6 @@ const StyleManager = {
                     ${styles.select}
                 }
                 
-                #${uniqueId} .zhipu-custom-instruction {
-                    margin-bottom: 6px;
-                }
-                
                 #${uniqueId} .form-row { 
                     display: grid; 
                     grid-template-columns: 1fr 1fr; 
@@ -543,9 +542,6 @@ async function clearConfig() {
 
 
 function getPlatformFields(platform) {
-    const locale = getLocale();
-    const modelLabel = locale === 'zh' ? "模型" : "Model";
-
     const fields = {
         baidu: [
             { name: "app_id", label: "APP ID", type: "text", required: true },
@@ -559,10 +555,6 @@ function getPlatformFields(platform) {
             { name: "app_key", label: "App Key", type: "text", required: true },
             { name: "app_secret", label: "App Secret", type: "text", required: true }
         ],
-        zhipu: [
-            { name: "api_key", label: "API Key", type: "text", required: true },
-            { name: "model", label: modelLabel, type: "select", options: ["glm-4-flash", "glm-4.5-flash", "glm-4.6v-flash", "glm-4.7-flash"], default: "glm-4.7-flash" }
-        ],
         google: []
     };
     return fields[platform] || [];
@@ -570,6 +562,11 @@ function getPlatformFields(platform) {
 
 function getPlatformInfo(platform) {
     const info = {
+        free: {
+            name: $t('free'),
+            description: $t('freeDesc'),
+            website: ""
+        },
         baidu: {
             name: $t('baidu'),
             description: $t('baiduDesc'),
@@ -584,11 +581,6 @@ function getPlatformInfo(platform) {
             name: $t('youdao'),
             description: $t('youdaoDesc'),
             website: "https://ai.youdao.com/"
-        },
-        zhipu: {
-            name: $t('zhipu'),
-            description: $t('zhipuDesc'),
-            website: "https://open.bigmodel.cn/"
         },
         google: {
             name: $t('google'),
@@ -616,19 +608,19 @@ async function openSettings(node) {
     let currentConfig = { ...config };
 
     function renderPlatformTabs() {
-        const platforms = Object.keys(currentConfig.platforms);
+        const platforms = SUPPORTED_PLATFORMS.filter(platform => platform === "free" || currentConfig.platforms[platform]);
         const platformNames = {
+            free: $t('free'),
             baidu: $t('baidu'),
             aliyun: $t('aliyun'),
             youdao: $t('youdao'),
-            zhipu: $t('zhipu'),
             google: $t('google')
         };
         
         return `
             <div class="platform-tabs">
                 ${platforms.map(platform => {
-                    const displayName = platformNames[platform] || currentConfig.platforms[platform].name || platform;
+                    const displayName = platformNames[platform] || currentConfig.platforms[platform]?.name || platform;
                     return `
                         <div class="tab-item ${platform === currentPlatform ? 'active' : ''}" data-platform="${platform}">
                             ${displayName}
@@ -640,7 +632,7 @@ async function openSettings(node) {
     }
 
     function renderPlatformConfig() {
-        const platformData = currentConfig.platforms[currentPlatform];
+        const platformData = currentConfig.platforms[currentPlatform] || { config: {} };
         const fields = getPlatformFields(currentPlatform);
         const info = getPlatformInfo(currentPlatform);
         const locale = getLocale();
@@ -752,6 +744,12 @@ async function openSettings(node) {
                 </div>
                 ` : ''}
 
+                ${currentPlatform === 'free' ? `
+                <div class="platform-warning" style="margin-bottom: 15px; padding: 10px; background-color: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 6px;">
+                    <p style="color: #60a5fa; margin: 0; font-size: 14px;">${$t('freeNotice')}</p>
+                </div>
+                ` : ''}
+
                 ${fieldsHtml}
 
                 <div class="form-actions" style="margin-top: auto; padding-top: 15px;">
@@ -837,11 +835,11 @@ async function openSettings(node) {
 
             const success = await saveConfig(currentConfig);
             const platformNames = {
+                free: $t('free'),
                 baidu: $t('baidu'),
                 tencent: $t('tencent'),
                 aliyun: $t('aliyun'),
                 youdao: $t('youdao'),
-                zhipu: $t('zhipu'),
                 google: $t('google')
             };
             const platformDisplayName = platformNames[currentPlatform] || currentPlatform;
@@ -917,7 +915,7 @@ async function openSettings(node) {
                     const importedConfig = JSON.parse(text);
                     
                     if (importedConfig && importedConfig.platforms) {
-                        const validPlatforms = ['baidu', 'tencent', 'aliyun', 'youdao', 'zhipu', 'google'];
+                        const validPlatforms = ['baidu', 'tencent', 'aliyun', 'youdao', 'google'];
                         let hasValidConfig = false;
                         
                         for (const platform of validPlatforms) {
@@ -1251,3 +1249,8 @@ function cleanupModal() {
 
 window.addEventListener('beforeunload', cleanupModal);
 window.addEventListener('pagehide', cleanupModal);
+
+export function openTranslatePlatformSettings() {
+    if (dialog) return;
+    return openSettings(null);
+}
