@@ -3356,7 +3356,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     header.appendChild(closeButtonContainer);
 
 
-    const selectedOverview = DOM.div(`background: ${ZT.glassSunken}; border-bottom: 1px solid ${ZT.border}; display: flex; flex-direction: column; justify-content: center; transition: background ${ZM.base} ${ZM.easing}; min-height: 60px; flex: 0 1 auto; max-height: 36%; overflow: hidden;`);
+    const selectedOverview = DOM.div(`background: ${ZT.glassSunken}; border-bottom: 1px solid ${ZT.border}; display: flex; flex-direction: column; justify-content: center; transition: background ${ZM.base} ${ZM.easing}; min-height: 60px; flex: 0 0 auto; max-height: 36%; overflow: hidden;`);
 
     const overviewTitle = DOM.div(`padding: 10px 16px 8px; font-weight: 600; color: #e2e8f0; font-size: 14px; display: flex; justify-content: flex-start; align-items: center; gap: 10px; letter-spacing: 0.02em;`);
 
@@ -3928,7 +3928,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     clearButtonContainer.appendChild(clearBtn);
     clearButtonContainer.appendChild(characterFetchBtn);
     clearButtonContainer.appendChild(characterAddBtn);
-    const tagCountBar = DOM.div(`display: none; align-items: center; gap: 7px; padding: 4px 10px; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-size: ${ZF.micro}; font-weight: 600; line-height: 1.5; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.01em;`);
+    const tagCountBar = DOM.div(`display: none; align-items: center; gap: 7px; padding: 4px 10px; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-size: ${ZF.micro}; font-weight: 600; line-height: 1.5; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.01em; position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 20px;`);
 
     const tagCountPageEl = document.createElement('span');
 
@@ -5384,12 +5384,6 @@ async function showCharacterExtractor() {
     restoreDialogWidth(tagSelectorDialog);
     hideTagCountInfo();
 
-    if (tagSelectorDialog.clearButtonContainer) {
-        tagSelectorDialog.clearButtonContainer.style.left = 'auto';
-        tagSelectorDialog.clearButtonContainer.style.right = '16px';
-        tagSelectorDialog.clearButtonContainer.style.transform = 'translateY(-50%)';
-    }
-
     const subCategoryTabs = tagSelectorDialog.subCategoryTabs;
     subCategoryTabs.innerHTML = '';
     subCategoryTabs.style.display = 'none';
@@ -6191,11 +6185,6 @@ function restoreSelectedTagsOverview() {
         
         if (tagSelectorDialog.characterExtractorHint) {
             tagSelectorDialog.characterExtractorHint.style.display = 'none';
-        }
-        if (tagSelectorDialog.clearButtonContainer) {
-            tagSelectorDialog.clearButtonContainer.style.left = '50%';
-            tagSelectorDialog.clearButtonContainer.style.right = 'auto';
-            tagSelectorDialog.clearButtonContainer.style.transform = 'translate(-50%, -50%)';
         }
         if (tagSelectorDialog.characterFetchBtn) {
             tagSelectorDialog.characterFetchBtn.style.display = 'none';
@@ -7241,7 +7230,7 @@ function renderPager(viewKey, total, reload) {
     pageInput.inputMode = 'numeric';
     pageInput.value = String(page);
     pageInput.title = $t('pagerEditHint');
-    pageInput.style.cssText = `box-sizing: border-box; width: 44px; height: 26px; padding: 0 4px; background: ${ZT.glassSunken}; border: 1px solid ${ZS.action.primary}; border-radius: ${ZR.sm}; color: ${ZT.textBright}; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; outline: none;`;
+    pageInput.style.cssText = `box-sizing: border-box; width: 44px; height: 26px; padding: 0 4px; background: ${ZT.glassSunken}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textBright}; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; outline: none; transition: border-color ${ZM.fast} ${ZM.easing};`;
 
     const commitPage = () => {
         const value = parseInt(pageInput.value, 10);
@@ -7268,7 +7257,13 @@ function renderPager(viewKey, total, reload) {
         }
     });
     pageInput.addEventListener('blur', commitPage);
-    pageInput.addEventListener('focus', () => pageInput.select());
+    pageInput.addEventListener('focus', () => {
+        pageInput.style.borderColor = ZS.action.primary;
+        pageInput.select();
+    });
+    pageInput.addEventListener('blur', () => {
+        pageInput.style.borderColor = ZT.border;
+    });
 
     numsBox.appendChild(prefixEl);
     numsBox.appendChild(pageInput);
@@ -9510,6 +9505,7 @@ function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubC
 
 let selectedTags = new Map();
 let previousSelectedTags = new Map();
+const selectedTagDisplays = new Map();
 
 window.selectedTags = selectedTags;
 window.previousSelectedTags = previousSelectedTags;
@@ -9518,21 +9514,65 @@ window.updateSelectedTags = null;
 window.updateSelectedTagsOverview = null;
 window.updateCategoryRedDots = null;
 
+function resolveSelectedTagDisplays() {
+    if (!tagsData) return;
+
+    const pending = new Set();
+    selectedTags.forEach((_, value) => {
+        if (!selectedTagDisplays.has(value)) pending.add(value);
+    });
+    if (pending.size === 0) return;
+
+    const scan = (node) => {
+        if (pending.size === 0 || !node) return;
+        if (Array.isArray(node)) {
+            node.forEach((tag) => {
+                if (tag && typeof tag === 'object' && tag.display && pending.has(tag.value)) {
+                    selectedTagDisplays.set(tag.value, tag.display);
+                    pending.delete(tag.value);
+                }
+            });
+            return;
+        }
+        if (typeof node === 'object') {
+            Object.entries(node).forEach(([display, value]) => {
+                if (typeof value === 'string') {
+                    if (pending.has(value)) {
+                        selectedTagDisplays.set(value, display);
+                        pending.delete(value);
+                    }
+                } else {
+                    scan(value);
+                }
+            });
+        }
+    };
+    scan(tagsData);
+}
+
 function categoryHasSelectedTags(category, subCategory = null, subSubCategory = null, subSubSubCategory = null) {
     if (!tagsData || !tagsData[category]) return false;
+
+    const matchesSelected = (tagValue, tagDisplay) => {
+        if (!selectedTags.has(tagValue)) return false;
+        const knownDisplay = selectedTagDisplays.get(tagValue);
+        if (knownDisplay && tagDisplay && knownDisplay !== tagDisplay) return false;
+        return true;
+    };
     
     const checkTagsInObject = (obj) => {
         if (Array.isArray(obj)) {
             return obj.some(tag => {
                 const tagValue = typeof tag === 'object' ? tag.value : tag;
-                return selectedTags.has(tagValue);
+                const tagDisplay = typeof tag === 'object' ? tag.display : null;
+                return matchesSelected(tagValue, tagDisplay);
             });
         }
         
         if (typeof obj === 'object' && obj !== null) {
             for (const [key, value] of Object.entries(obj)) {
                 if (typeof value === 'string') {
-                    if (selectedTags.has(value)) {
+                    if (matchesSelected(value, key)) {
                         return true;
                     }
                 } else if (typeof value === 'object') {
@@ -9545,7 +9585,7 @@ function categoryHasSelectedTags(category, subCategory = null, subSubCategory = 
         }
         
         if (typeof obj === 'string') {
-            return selectedTags.has(obj);
+            return matchesSelected(obj, null);
         }
         
         return false;
@@ -9585,6 +9625,7 @@ function clearAllRedDots() {
 function updateCategoryRedDots() {
     if (!tagSelectorDialog || !tagsData) return;
 
+    resolveSelectedTagDisplays();
     clearAllRedDots();
 
     const categoryList = tagSelectorDialog.categoryList;
@@ -9659,10 +9700,12 @@ function toggleTag(tag, element) {
     
     if (selectedTags.has(tag)) {
         selectedTags.delete(tag);
+        selectedTagDisplays.delete(tag);
         applyTagChipState(element, 'idle');
     } else {
         if (isInspirationSuite) {
             selectedTags.clear();
+            selectedTagDisplays.clear();
             if (tagSelectorDialog && tagSelectorDialog.tagContent) {
                 tagSelectorDialog.tagContent.querySelectorAll('span[data-value]').forEach(el => {
                     applyTagChipState(el, 'idle');
@@ -9670,6 +9713,14 @@ function toggleTag(tag, element) {
             }
         }
         selectedTags.set(tag, 1.0);
+        const display = element && element.dataset
+            ? (element.dataset.display || element.dataset.originalDisplay)
+            : null;
+        if (display) {
+            selectedTagDisplays.set(tag, display);
+        } else {
+            selectedTagDisplays.delete(tag);
+        }
         applyTagChipState(element, 'selected');
     }
 
@@ -9936,6 +9987,7 @@ function updateSelectedTagsOverview() {
 
 function removeSelectedTag(tag) {
     selectedTags.delete(tag);
+    selectedTagDisplays.delete(tag);
 
     const tagElements = tagSelectorDialog.tagContent.querySelectorAll('span');
     tagElements.forEach(element => {
@@ -9951,6 +10003,7 @@ function removeSelectedTag(tag) {
 
 function loadExistingTags() {
     selectedTags.clear();
+    selectedTagDisplays.clear();
     if (currentNode) {
         const tagEditWidget = currentNode.widgets.find(w => w.name === 'tag_edit');
         if (tagEditWidget && (tagEditWidget.value || tagEditWidget._internalValue)) {
@@ -10002,6 +10055,7 @@ function clearSelectedTags() {
     }
 
     selectedTags.clear();
+    selectedTagDisplays.clear();
 
     if (tagSelectorDialog && tagSelectorDialog.tagContent) {
         const tagElements = tagSelectorDialog.tagContent.querySelectorAll('span[data-value]');
@@ -10021,6 +10075,7 @@ function restoreSelectedTags() {
     }
 
     selectedTags.clear();
+    selectedTagDisplays.clear();
     previousSelectedTags.forEach((weight, tag) => selectedTags.set(tag, weight));
 
     if (tagSelectorDialog && tagSelectorDialog.tagContent) {
