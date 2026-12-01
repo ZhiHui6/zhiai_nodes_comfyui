@@ -696,14 +696,14 @@ const TITLE_GLYPH_LINE_WIDTH = 2 / TITLE_BTN_GLYPH_SCALE;
 
 const TITLE_BTN_TINTS = {
     insert: {
-        top: "#7A4A1F",
-        bottom: "#6E421B",
-        topActive: "#8F5826",
-        bottomActive: "#7F4E21",
-        stroke: "#FB923C",
-        strokeActive: "#FDBA74",
-        glyph: "#FFD9B3",
-        glyphActive: "#FFEDD5",
+        top: "#3A486A",
+        bottom: "#35405D",
+        topActive: "#455880",
+        bottomActive: "#3E4C72",
+        stroke: "#76A4F6",
+        strokeActive: "#A1C4FA",
+        glyph: "#A1C4FA",
+        glyphActive: "#D6E4FF",
     },
     clear: NODE_TITLE_ACTION_TINTS.clear,
     restore: NODE_TITLE_ACTION_TINTS.restore,
@@ -7174,11 +7174,7 @@ function renderPager(viewKey, total, reload) {
     const dialog = tagSelectorDialog;
     if (!dialog || !dialog.pagerBar || !dialog.pagerNums) return;
 
-    const pageCount = dialog._pagerPageCount || 1;
-    if (pageCount <= 1) {
-        hidePager();
-        return;
-    }
+    const pageCount = Math.max(1, dialog._pagerPageCount || 1);
 
     const page = Math.max(1, Math.min(pageCount, paginationPage));
 
@@ -7436,13 +7432,13 @@ function showTags(category, subCategory) {
                 tab.classList.toggle('active', isActive);
                 tab.style.background = 'transparent';
                 tab.style.color = isActive ? ZT.textBright : ZT.textDim;
-                tab.style.fontWeight = isActive ? '700' : '600';
+                tab.style.fontWeight = isActive ? '700' : '400';
                 tab.style.borderColor = 'transparent';
                 tab.style.boxShadow = 'none';
             };
 
             const createCatTab = (value, label, isActive, isSystem) => {
-                const baseStyle = `display: flex; align-items: center; box-sizing: border-box; height: 26px; padding: 0 8px; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; white-space: nowrap; background: transparent; border: none; transition: color ${ZM.fast} ${ZM.easing};`;
+                const baseStyle = `display: flex; align-items: center; box-sizing: border-box; height: 26px; padding: 0 8px; cursor: pointer; font-size: ${ZF.micro}; font-weight: 400; white-space: nowrap; background: transparent; border: none; transition: color ${ZM.fast} ${ZM.easing};`;
                 const tab = DOM.div(baseStyle);
                 tab.textContent = label;
                 tab.dataset.isSystem = isSystem;
@@ -8018,13 +8014,13 @@ async function showCustomTagManagement() {
             tab.classList.toggle('active', isActive);
             tab.style.background = 'transparent';
             tab.style.color = isActive ? ZT.textBright : ZT.textDim;
-            tab.style.fontWeight = isActive ? '700' : '600';
+            tab.style.fontWeight = isActive ? '700' : '400';
             tab.style.borderColor = 'transparent';
             tab.style.boxShadow = 'none';
         };
 
         const createTab = (value, label, isActive, isSystem) => {
-            const baseStyle = `display: flex; align-items: center; box-sizing: border-box; height: 26px; padding: 0 8px; cursor: pointer; font-size: ${ZF.micro}; font-weight: 600; white-space: nowrap; background: transparent; border: none; transition: color ${ZM.fast} ${ZM.easing};`;
+            const baseStyle = `display: flex; align-items: center; box-sizing: border-box; height: 26px; padding: 0 8px; cursor: pointer; font-size: ${ZF.micro}; font-weight: 400; white-space: nowrap; background: transparent; border: none; transition: color ${ZM.fast} ${ZM.easing};`;
             const tab = DOM.div(baseStyle);
             tab.textContent = label;
             paintFilterTab(tab, isActive);
@@ -8342,10 +8338,9 @@ function showCategoryDialog(existingCategory, onSave) {
     input.maxLength = 20;
     input.style.cssText = `width: 100%; padding: 0 10px; height: 26px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; margin-bottom: 16px; box-sizing: border-box; outline: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing};`;
     input.addEventListener('focus', () => {
-        input.style.borderColor = ZT.primary;
+        input.style.borderColor = ZS.action.primary;
         input.style.boxShadow = 'none';
-        input.style.outline = `2px solid ${ZT.primaryLight}`;
-        input.style.outlineOffset = '0px';
+        input.style.outline = 'none';
         input.style.background = ZT.glassSoft;
     });
     input.addEventListener('blur', () => {
@@ -8491,10 +8486,9 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
     addInput.maxLength = 20;
     addInput.style.cssText = `flex: 1; padding: 0 10px; height: 26px; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-family: ${ZS.font}; font-size: ${ZF.label}; outline: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing}; min-width: 0; box-sizing: border-box;`;
     addInput.addEventListener('focus', () => {
-        addInput.style.borderColor = ZT.primary;
+        addInput.style.borderColor = ZS.action.primary;
         addInput.style.boxShadow = 'none';
-        addInput.style.outline = `2px solid ${ZT.primaryLight}`;
-        addInput.style.outlineOffset = '0px';
+        addInput.style.outline = 'none';
         addInput.style.background = ZT.glassSoft;
     });
     addInput.addEventListener('blur', () => {
