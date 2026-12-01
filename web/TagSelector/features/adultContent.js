@@ -153,8 +153,8 @@ function showAdultUnlockDialog(onUnlock) {
 
     const warningText = document.createElement('p');
     warningText.textContent = isZh
-        ? '您即将开启成人内容显示功能。此功能包含可能不适合所有用户的敏感内容。请确认您已年满18周岁，并自愿选择查看此类内容。'
-        : 'You are about to enable adult content display. This feature contains sensitive content. Please confirm you are 18 years or older.';
+        ? '您即将开启成人内容显示功能。开启后可访问包含成人内容、性暗示、裸露等限制级标签及相关预览。请确认您已年满 18 周岁、具有完全民事行为能力，并在自愿前提下查看此类内容；如您对此类内容感到不适，或身处公共场合，请勿继续。'
+        : 'You are about to enable adult content display. Once enabled, you can access restricted tags and previews containing adult content, sexual suggestions and nudity. Please confirm you are 18 or older, have full civil capacity, and choose to view this content voluntarily. If such content makes you uncomfortable, or you are in a public setting, please do not continue.';
     warningText.style.cssText = `
         color: #e2e8f0;
         font-size: 14px;

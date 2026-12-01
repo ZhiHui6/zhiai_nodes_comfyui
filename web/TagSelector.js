@@ -2751,9 +2751,10 @@ function isRandomCategoryActive(setting) {
 }
 
 const INSPIRATION_ADULT_PATH = '灵感发现.涩境';
+const INSPIRATION_GATED_PATHS = [INSPIRATION_ADULT_PATH];
 
 function isInspirationAdultPath(path) {
-    return path === INSPIRATION_ADULT_PATH;
+    return INSPIRATION_GATED_PATHS.includes(path);
 }
 
 function isInspirationAdultBlocked(path) {
@@ -3169,10 +3170,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
             tagSelectorDialog.tagContent._delegatedEvents = null;
         }
 
-        if (currentTooltip && currentTooltip.parentNode) {
-            currentTooltip.parentNode.removeChild(currentTooltip);
-            currentTooltip = null;
-        }
+        clearTagTooltip();
 
         if (previewPopup && previewPopup.style.display === 'block') {
             previewPopup.style.display = 'none';
@@ -4387,6 +4385,8 @@ function showAdultUnlockDialog(onUnlock) {
                 <li>${$t('adultNotice2')}</li>
                 <li>${$t('adultNotice3')}</li>
                 <li>${$t('adultNotice4')}</li>
+                <li>${$t('adultNotice5')}</li>
+                <li>${$t('adultNotice6')}</li>
             </ul>
         </div>
 
@@ -4398,6 +4398,7 @@ function showAdultUnlockDialog(onUnlock) {
                 <li>${$t('adultUnlockFeature1')}</li>
                 <li>${$t('adultUnlockFeature2')}</li>
                 <li>${$t('adultUnlockFeature3')}</li>
+                <li>${$t('adultUnlockFeature4')}</li>
             </ul>
         </div>
     `;
@@ -4947,6 +4948,8 @@ async function showCustomTagInsertSelector(anchorEl, tagEditWidget, node) {
     if (!tagsData) {
         await loadTagsData();
     }
+    // 每次打开都拉取最新的分类组别，避免新建分类后菜单不更新
+    await loadCustomTagCategories();
 
     const panel = document.createElement('div');
     panel.id = 'custom-tag-insert-panel';
@@ -4980,11 +4983,13 @@ async function showCustomTagInsertSelector(anchorEl, tagEditWidget, node) {
         grouped[cat].push(tag);
     });
 
-    const sortedCats = Object.keys(grouped).sort((a, b) => {
-        if (a === '') return 1;
-        if (b === '') return -1;
-        return a.localeCompare(b);
+    // 侧栏分类 = 已有标签的分类 ∪ 已设定的分类组别（即使该分类下暂无标签也显示）
+    const catSet = new Set(Object.keys(grouped).filter(Boolean));
+    customTagCategories.forEach(cat => {
+        if (cat) catSet.add(cat);
     });
+
+    const sortedCats = [...catSet].sort((a, b) => a.localeCompare(b));
 
     const searchInput = document.createElement('input');
     searchInput.type = 'text';
@@ -5051,7 +5056,7 @@ async function showCustomTagInsertSelector(anchorEl, tagEditWidget, node) {
         const allTags = [];
 
         filteredCats.forEach(cat => {
-            const tags = grouped[cat].filter(tag => {
+            const tags = (grouped[cat] || []).filter(tag => {
                 if (!keyword) return true;
                 return tag.display.toLowerCase().includes(keyword) || tag.value.toLowerCase().includes(keyword);
             });
@@ -5115,7 +5120,15 @@ async function showCustomTagInsertSelector(anchorEl, tagEditWidget, node) {
 
         if (!hasResults) {
             const emptyMsg = DOM.div(`text-align: center; color: #64748b; padding: 16px 8px; font-size: 12px;`);
-            emptyMsg.textContent = customTags.length === 0 ? $t('noCustomTagsToInsert') : $t('noTagsFound');
+            if (keyword) {
+                emptyMsg.textContent = $t('noTagsFound');
+            } else if (selectedCatValue === '__uncategorized__') {
+                emptyMsg.textContent = $t('noCustomTagsToInsert');
+            } else if (selectedCatValue) {
+                emptyMsg.textContent = $t('emptyCategoryTags');
+            } else {
+                emptyMsg.textContent = customTags.length === 0 ? $t('noCustomTagsToInsert') : $t('noTagsFound');
+            }
             listContainer.appendChild(emptyMsg);
         }
     };
@@ -5241,11 +5254,15 @@ function showSettingsDropdown(anchorEl) {
                     randomSettings.includeNSFW = false;
                     saveRandomSettings();
                 }
-                const inspirationAdult = randomSettings.categories?.[INSPIRATION_ADULT_PATH];
-                if (inspirationAdult && inspirationAdult.enabled) {
-                    inspirationAdult.enabled = false;
-                    saveRandomSettings();
-                }
+                let inspirationDisabled = false;
+                INSPIRATION_GATED_PATHS.forEach(path => {
+                    const setting = randomSettings.categories?.[path];
+                    if (setting && setting.enabled) {
+                        setting.enabled = false;
+                        inspirationDisabled = true;
+                    }
+                });
+                if (inspirationDisabled) saveRandomSettings();
                 document.querySelectorAll('.zhiai-nsfw-toggle').forEach(toggle => {
                     if (!toggle.checked) return;
                     toggle.checked = false;
@@ -5311,11 +5328,15 @@ function createAdultToggleButton() {
                     randomSettings.includeNSFW = false;
                     saveRandomSettings();
                 }
-                const inspirationAdult = randomSettings.categories?.[INSPIRATION_ADULT_PATH];
-                if (inspirationAdult && inspirationAdult.enabled) {
-                    inspirationAdult.enabled = false;
-                    saveRandomSettings();
-                }
+                let inspirationDisabled = false;
+                INSPIRATION_GATED_PATHS.forEach(path => {
+                    const setting = randomSettings.categories?.[path];
+                    if (setting && setting.enabled) {
+                        setting.enabled = false;
+                        inspirationDisabled = true;
+                    }
+                });
+                if (inspirationDisabled) saveRandomSettings();
                 document.querySelectorAll('.zhiai-nsfw-toggle').forEach(toggle => {
                     if (!toggle.checked) return;
                     toggle.checked = false;
@@ -7603,8 +7624,34 @@ function showTags(category, subCategory) {
 }
 
 let currentTooltip = null;
+let currentTooltipAnchor = null;
+
+function clearTagTooltip() {
+    if (currentTooltip && currentTooltip.parentNode) {
+        currentTooltip.parentNode.removeChild(currentTooltip);
+    }
+    currentTooltip = null;
+    currentTooltipAnchor = null;
+}
+
+// 兜底清理：切换分类/分页/搜索会重建标签列表，鼠标悬停的元素被移除时不会触发
+// mouseout，提示框会残留在页面上。这里在鼠标移到别处、滚动或点击时统一清除。
+document.addEventListener('mouseover', (e) => {
+    if (!currentTooltip) return;
+    if (currentTooltipAnchor && currentTooltipAnchor.isConnected && currentTooltipAnchor.contains(e.target)) return;
+    clearTagTooltip();
+}, true);
+
+document.addEventListener('scroll', () => {
+    if (currentTooltip) clearTagTooltip();
+}, true);
+
+document.addEventListener('mousedown', () => {
+    if (currentTooltip) clearTagTooltip();
+}, true);
 
 function setupTagContentEventDelegation(tagContent, isCustomCategory) {
+    clearTagTooltip();
     if (tagContent._delegatedEvents) {
         tagContent.removeEventListener('mouseover', tagContent._delegatedEvents.mouseover);
         tagContent.removeEventListener('mouseout', tagContent._delegatedEvents.mouseout);
@@ -7613,7 +7660,9 @@ function setupTagContentEventDelegation(tagContent, isCustomCategory) {
 
     const handleMouseOver = PerformanceUtils.throttle((e) => {
         const tagElement = e.target.closest('span[data-value]');
-        if (!tagElement) return;
+        // 节流会延迟执行：如果标签已随列表重建被移除，或鼠标已经离开，
+        // 不再创建提示框，避免悬停提示残留。
+        if (!tagElement || !tagElement.isConnected || !tagElement.matches(':hover')) return;
 
         const value = tagElement.dataset.value;
         const isSelected = isTagSelected(value);
@@ -7624,6 +7673,7 @@ function setupTagContentEventDelegation(tagContent, isCustomCategory) {
 
         if (currentTooltip && currentTooltip.parentNode) {
             currentTooltip.parentNode.removeChild(currentTooltip);
+            currentTooltip = null;
         }
 
         const display = tagElement.dataset.display;
@@ -7635,6 +7685,7 @@ function setupTagContentEventDelegation(tagContent, isCustomCategory) {
         } else {
             currentTooltip = createTooltip(value);
         }
+        currentTooltipAnchor = tagElement;
 
         document.body.appendChild(currentTooltip);
         const rect = tagElement.getBoundingClientRect();
@@ -7667,6 +7718,7 @@ function setupTagContentEventDelegation(tagContent, isCustomCategory) {
                 }
                 if (currentTooltip === tooltipToHide) {
                     currentTooltip = null;
+                    currentTooltipAnchor = null;
                 }
             }, 200);
         }

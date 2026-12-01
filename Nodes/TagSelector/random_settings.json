@@ -314,11 +314,6 @@
   "excludedCategories": [
     "自定义"
   ],
-  "includeNSFW": false,
-  "totalTagsRange": {
-    "min": 15,
-    "max": 25
-  },
   "adultCategories": {
     "涩影湿.涩暗示": {
       "enabled": true,
@@ -361,5 +356,10 @@
       "count": 1
     }
   },
-  "limitMode": "fill"
+  "includeNSFW": false,
+  "limitMode": "fill",
+  "totalTagsRange": {
+    "min": 15,
+    "max": 25
+  }
 }
