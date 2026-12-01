@@ -743,7 +743,20 @@ async def get_tags(request):
         else:
             tags_data["自定义"] = {"我的标签": {}}
 
-        return web.json_response(tags_data)
+        return web.json_response(
+            tags_data,
+            dumps=lambda data: json.dumps(
+                data, ensure_ascii=False, separators=(",", ":")
+            ),
+        )
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+
+@PromptServer.instance.routes.get("/zhiai/user_tags")
+async def get_user_tags(request):
+    try:
+        return web.json_response(TagSelector.get_user_tags())
     except Exception as e:
         return web.json_response({"error": str(e)}, status=500)
 

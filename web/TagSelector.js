@@ -1083,6 +1083,7 @@ app.registerExtension({
             node._tagOpenBtnHovered = false;
             node._tagTitleHovered = null;
             refreshTitleBtnSettings();
+            preloadTagsData();
         }
     }
 });
@@ -1090,6 +1091,9 @@ app.registerExtension({
 let tagSelectorDialog = null;
 let currentNode = null;
 let tagsData = null;
+let tagsDataPromise = null;
+let tagsPreloadStarted = false;
+let tagSelectorOpening = false;
 let customTagCategories = [];
 let currentPreviewImage = null;
 let currentPreviewImageName = null;
@@ -2501,29 +2505,52 @@ const randomPresets = {
 
 
 
+function ensureTagsData() {
+    if (tagsData) return Promise.resolve(tagsData);
+    if (!tagsDataPromise) {
+        tagsDataPromise = (async () => {
+            await loadTagsData();
+            await loadCustomTagCategories();
+        })().finally(() => {
+            tagsDataPromise = null;
+        });
+    }
+    return tagsDataPromise.then(() => tagsData);
+}
+
+// 节点创建后空闲时预载标签数据，避免首次打开标签选择器时等待数据加载
+function preloadTagsData() {
+    if (tagsPreloadStarted || tagsData) return;
+    tagsPreloadStarted = true;
+    const start = () => {
+        ensureTagsData().catch(() => {});
+    };
+    if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(start, { timeout: 2000 });
+    } else {
+        setTimeout(start, 600);
+    }
+}
+
+function showTagSelectorLoading() {
+    const dialog = tagSelectorDialog;
+    if (!dialog || !dialog.tagContent) return;
+    dialog.tagContent.innerHTML = '';
+    const placeholder = DOM.div(`display: flex; align-items: center; justify-content: center; height: 100%; color: ${ZT.textDim}; font-size: ${ZF.label}; letter-spacing: 0.04em;`);
+    placeholder.textContent = $t('loading');
+    dialog.tagContent.appendChild(placeholder);
+}
+
 async function openTagSelector(node) {
     currentNode = node;
-
-    if (!tagsData) {
-        await loadTagsData();
-        await loadCustomTagCategories();
-    }
 
     if (!tagSelectorDialog) {
         createTagSelectorDialog();
     }
 
-    if (tagsData && Object.keys(tagsData).length > 0) {
-        initializeCategoryList();
-    }
-
-    loadExistingTags();
-
     tagSelectorDialog.style.display = 'block';
     tagSelectorDialog.classList.remove('zs-overlay-exit');
     tagSelectorDialog.classList.add('zs-overlay-enter');
-
-    requestAnimationFrame(refreshNavRowDividers);
 
     if (tagSelectorDialog.dialogElement) {
         tagSelectorDialog.dialogElement.classList.remove('zs-dialog-exit');
@@ -2536,7 +2563,29 @@ async function openTagSelector(node) {
         document.addEventListener('keydown', tagSelectorDialog.keydownHandler);
     }
 
-    updateSelectedTags();
+    if (tagSelectorOpening) return;
+    tagSelectorOpening = true;
+
+    try {
+        if (!tagsData) {
+            showTagSelectorLoading();
+            await ensureTagsData();
+            if (!tagsData || Object.keys(tagsData).length === 0) {
+                tagSelectorDialog.tagContent.innerHTML = '';
+            }
+        }
+
+        if (tagsData && Object.keys(tagsData).length > 0) {
+            initializeCategoryList();
+        }
+
+        loadExistingTags();
+        updateSelectedTags();
+
+        requestAnimationFrame(refreshNavRowDividers);
+    } finally {
+        tagSelectorOpening = false;
+    }
 }
 
 async function loadTagsData() {
@@ -4050,8 +4099,6 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     tagSelectorDialog.activeSubSubSubCategory = null;
     tagSelectorDialog.overviewTitleText = overviewTitleText;
 
-    initializeCategoryList();
-
     let lastFetchedPrompt = '';
 
     characterFetchBtn.addEventListener('click', async () => {
@@ -4938,6 +4985,28 @@ async function showInspirationSelector(anchorEl, tagEditWidget) {
     setTimeout(() => { searchInput.focus(); }, 50);
 }
 
+async function fetchUserTags() {
+    try {
+        const response = await fetch('/zhiai/user_tags');
+        if (!response.ok) return null;
+        const rawData = await response.json();
+        if (!rawData || typeof rawData !== 'object') return null;
+        return Object.entries(rawData).map(([tagName, tagData]) => {
+            const tag = {
+                display: tagName,
+                value: typeof tagData === 'string' ? tagData : ((tagData && tagData.content) || tagName)
+            };
+            if (tagData && typeof tagData === 'object' && tagData.category) {
+                tag.category = tagData.category;
+            }
+            return tag;
+        });
+    } catch (error) {
+        console.error('Error loading user tags:', error);
+        return null;
+    }
+}
+
 async function showCustomTagInsertSelector(anchorEl, tagEditWidget, node) {
     const existing = document.getElementById('custom-tag-insert-panel');
     if (existing) {
@@ -4945,9 +5014,8 @@ async function showCustomTagInsertSelector(anchorEl, tagEditWidget, node) {
         return;
     }
 
-    if (!tagsData) {
-        await loadTagsData();
-    }
+    // 插入面板只需要用户自定义标签，按需轻量加载，避免拉取全量标签数据
+    const fetchedCustomTags = await fetchUserTags();
     // 每次打开都拉取最新的分类组别，避免新建分类后菜单不更新
     await loadCustomTagCategories();
 
@@ -4973,7 +5041,8 @@ async function showCustomTagInsertSelector(anchorEl, tagEditWidget, node) {
     titleBar.appendChild(closeBtn);
     panel.appendChild(titleBar);
 
-    const customTags = tagsData?.['自定义']?.['我的标签'] || [];
+    const customTags = fetchedCustomTags
+        ?? (tagsData?.['自定义']?.['我的标签'] || []);
 
     const grouped = {};
     grouped[''] = [];
@@ -9996,7 +10065,7 @@ function createSelectedTagElement(tag, weight) {
     });
     
     const chineseNameElement = DOM.span(SELECTED_TAG_STYLES.chineseName);
-    chineseNameElement.textContent = findChineseNameForTag(tag, tagsData);
+    chineseNameElement.textContent = selectedTagDisplays.get(tag) || findChineseNameForTag(tag, tagsData);
     
     tagContainer.appendChild(tagElement);
     tagContainer.appendChild(chineseNameElement);
@@ -10090,6 +10159,7 @@ function loadExistingTags() {
             }
         }
     }
+    resolveSelectedTagDisplays();
     updateSelectedTagsOverview();
     updateCategoryRedDots();
 }
