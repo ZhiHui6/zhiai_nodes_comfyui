@@ -9,10 +9,16 @@ import { PANEL_TOKENS } from "./panel_kit.js";
 
 const ZS = {
     ...PANEL_TOKENS,
+    action: {
+        ...PANEL_TOKENS.action,
+        primary: '#4B82F1',
+        primaryHover: '#6796F4',
+    },
     color: {
         ...PANEL_TOKENS.color,
         glassDeep: 'rgba(23, 36, 58, 0.94)',
         glassSunken: 'rgba(2, 6, 23, 0.28)',
+        glassSunkenSoft: 'rgba(2, 6, 23, 0.18)',
         overlay: 'rgba(3, 8, 18, 0.64)',
         surface: 'linear-gradient(180deg, #0e1a2e, #070e1b)',
         surfaceBand: 'linear-gradient(180deg, rgba(59, 130, 246, 0.26), rgba(59, 130, 246, 0.08) 38px, transparent 38px)',
@@ -2588,6 +2594,71 @@ async function openTagSelector(node) {
     }
 }
 
+const inspirationSubCache = new Map();
+const inspirationSubPromises = new Map();
+const loadedInspirationSubs = new Set();
+
+function isInspirationSubLoaded(name) {
+    if (loadedInspirationSubs.has(name)) return true;
+    return tagsData?.['灵感发现']?.[name] != null;
+}
+
+function mergeCachedInspirationData() {
+    if (!tagsData || Object.keys(tagsData).length === 0) return;
+    const inspiration = tagsData['灵感发现'] || {};
+    Object.keys(inspiration).forEach((name) => {
+        if (inspiration[name] != null) {
+            inspirationSubCache.set(name, inspiration[name]);
+            loadedInspirationSubs.add(name);
+        }
+    });
+    inspirationSubCache.forEach((data, name) => {
+        inspiration[name] = data;
+    });
+    tagsData['灵感发现'] = inspiration;
+}
+
+// 灵感发现分组体积很大，按分组懒加载，避免首屏加载全量数据
+async function ensureInspirationSub(name) {
+    if (!tagsData) {
+        await ensureTagsData();
+    }
+    if (!tagsData) return false;
+    if (isInspirationSubLoaded(name)) return true;
+
+    let promise = inspirationSubPromises.get(name);
+    if (!promise) {
+        promise = (async () => {
+            const response = await fetch(`/zhiai/tags/inspiration/${encodeURIComponent(name)}`);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const rawData = await response.json();
+            const converted = convertTagsFormat(rawData);
+            const subData = converted?.['灵感发现']?.[name] ?? [];
+            if (!tagsData['灵感发现']) tagsData['灵感发现'] = {};
+            tagsData['灵感发现'][name] = subData;
+            inspirationSubCache.set(name, subData);
+            loadedInspirationSubs.add(name);
+            window.tagsData = tagsData;
+            clearSearchCache();
+        })().finally(() => {
+            inspirationSubPromises.delete(name);
+        });
+        inspirationSubPromises.set(name, promise);
+    }
+
+    try {
+        await promise;
+    } catch (error) {
+        console.error('Error loading inspiration group:', name, error);
+        return false;
+    }
+
+    if (tagSelectorDialog && tagSelectorDialog.style.display === 'block') {
+        updateCategoryRedDots();
+    }
+    return true;
+}
+
 async function loadTagsData() {
     try {
         const response = await fetch('/zhiai/tags');
@@ -2607,6 +2678,28 @@ async function loadTagsData() {
     }
     clearSearchCache();
     clearTagsCache();
+    mergeCachedInspirationData();
+}
+
+// 自定义标签变更后只刷新轻量的用户标签，避免重新拉取全量标签数据
+async function refreshCustomTagsData() {
+    if (!tagsData) {
+        await ensureTagsData();
+    }
+    try {
+        const response = await fetch('/zhiai/user_tags');
+        if (!response.ok) return false;
+        const rawData = await response.json();
+        const converted = convertTagsFormat({ '自定义': { '我的标签': rawData || {} } });
+        if (!tagsData) tagsData = {};
+        tagsData['自定义'] = converted['自定义'];
+        window.tagsData = tagsData;
+        clearSearchCache();
+        return true;
+    } catch (error) {
+        console.error('Error refreshing custom tags:', error);
+        return false;
+    }
 }
 
 async function loadCustomTagCategories() {
@@ -3327,7 +3420,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
         btn.type = 'button';
         btn.textContent = scope === 'all' ? $t('searchScopeAll') : $t('searchScopeGroup');
         btn.title = scope === 'all' ? $t('searchScopeAllTitle') : $t('searchScopeGroupTitle');
-        btn.style.cssText = `border: none; background: transparent; color: ${ZT.textDim}; font-family: ${ZS.font}; font-size: ${ZF.micro}; font-weight: 600; height: 20px; padding: 0 6px; border-radius: ${ZR.sm}; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; white-space: nowrap; line-height: 1;`;
+        btn.style.cssText = `border: none; background: transparent; color: ${ZT.textDim}; font-family: ${ZS.font}; font-size: ${ZF.micro}; font-weight: 600; height: 20px; padding: 0 6px; border-radius: calc(${ZR.sm} - 2px); cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}; white-space: nowrap; line-height: 1;`;
         btn.onclick = (e) => {
             e.stopPropagation();
             if (searchScope === scope) return;
@@ -3345,7 +3438,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     function applyScopeUI() {
         scopeButtons.forEach(({ scope, btn }) => {
             const active = scope === searchScope;
-            btn.style.background = active ? ZT.primary : 'transparent';
+            btn.style.background = active ? ZS.action.primary : 'transparent';
             btn.style.color = active ? '#fff' : ZT.textDim;
         });
     }
@@ -3864,7 +3957,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
                 
                 updateActionButton();
                 
-                await loadTagsData();
+                await refreshCustomTagsData();
                 
                 const activeCategory = tagSelectorDialog.activeCategory;
                 
@@ -3975,7 +4068,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     clearButtonContainer.appendChild(clearBtn);
     clearButtonContainer.appendChild(characterFetchBtn);
     clearButtonContainer.appendChild(characterAddBtn);
-    const tagCountBar = DOM.div(`display: none; align-items: center; gap: 7px; padding: 4px 10px; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-size: ${ZF.micro}; font-weight: 600; line-height: 1.5; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.01em; position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 20px;`);
+    const tagCountBar = DOM.div(`display: none; align-items: center; gap: 7px; padding: 4px 10px; background: ${ZT.glassSunkenSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-size: ${ZF.micro}; font-weight: 600; line-height: 1.5; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.01em; position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 20px;`);
 
     const tagCountPageEl = document.createElement('span');
 
@@ -3992,7 +4085,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
 
     const pagerBar = DOM.div(`display: none; align-items: center; gap: 4px; flex-shrink: 0; position: relative;`);
 
-    const pagerButtonStyle = `box-sizing: border-box; height: 26px; min-width: 26px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; background: ${ZT.glassSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 600; line-height: 1; cursor: pointer; user-select: none; outline: none; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing};`;
+    const pagerButtonStyle = `box-sizing: border-box; height: 26px; min-width: 26px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; background: ${ZT.glassSunkenSoft}; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; color: ${ZT.textDim}; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 600; line-height: 1; cursor: pointer; user-select: none; outline: none; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing};`;
 
     const pagerFirstBtn = document.createElement('button');
     pagerFirstBtn.type = 'button';
@@ -4028,7 +4121,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
             btn.style.color = ZT.textBright;
         });
         btn.addEventListener('mouseleave', () => {
-            btn.style.background = ZT.glassSoft;
+            btn.style.background = ZT.glassSunkenSoft;
             btn.style.borderColor = ZT.border;
             btn.style.color = ZT.textDim;
         });
@@ -4798,7 +4891,7 @@ async function showInspirationSelector(anchorEl, tagEditWidget) {
     }
 
     if (!tagsData) {
-        await loadTagsData();
+        await ensureTagsData();
     }
 
     if (!tagsData) {
@@ -4808,9 +4901,15 @@ async function showInspirationSelector(anchorEl, tagEditWidget) {
 
     const inspirationCategories = tagsData['灵感发现'] || {};
     let categoryNames = Object.keys(inspirationCategories);
-    
+
     if (!adultContentEnabled) {
         categoryNames = categoryNames.filter(cat => cat !== '涩境');
+    }
+
+    for (const name of categoryNames) {
+        if (!isInspirationSubLoaded(name)) {
+            await ensureInspirationSub(name);
+        }
     }
     
     const inspirationSets = [];
@@ -6562,7 +6661,7 @@ function restoreSubCategories(category, savedState) {
             }
         };
 
-        tab.onclick = () => {
+        tab.onclick = async () => {
             subCategoryTabs.querySelectorAll('.active').forEach(item => setCategoryTabState(item, false));
 
             setCategoryTabState(tab, true);
@@ -6572,6 +6671,14 @@ function restoreSubCategories(category, savedState) {
             tagSelectorDialog.activeSubSubSubCategory = null;
 
             saveViewState();
+
+            if (category === '灵感发现' && !isInspirationSubLoaded(subCategory)) {
+                showTagSelectorLoading();
+                const ok = await ensureInspirationSub(subCategory);
+                if (!ok) return;
+                if (tagSelectorDialog.activeCategory !== category
+                    || tagSelectorDialog.activeSubCategory !== subCategory) return;
+            }
 
             if (category === '自定义' && subCategory === '标签管理') {
                 showCustomTagManagement();
@@ -6679,7 +6786,7 @@ function showSubCategories(category) {
             }
         };
 
-        tab.onclick = () => {
+        tab.onclick = async () => {
 
             subCategoryTabs.querySelectorAll('.active').forEach(item => setCategoryTabState(item, false));
 
@@ -6690,6 +6797,14 @@ function showSubCategories(category) {
             tagSelectorDialog.activeSubSubSubCategory = null;
 
             saveViewState();
+
+            if (category === '灵感发现' && !isInspirationSubLoaded(subCategory)) {
+                showTagSelectorLoading();
+                const ok = await ensureInspirationSub(subCategory);
+                if (!ok) return;
+                if (tagSelectorDialog.activeCategory !== category
+                    || tagSelectorDialog.activeSubCategory !== subCategory) return;
+            }
 
             if (category === '自定义' && subCategory === '标签管理') {
                 showCustomTagManagement();
@@ -7397,7 +7512,14 @@ function refreshTagCountInfo() {
     renderTagCountInfo(dialog._tagCountPage, dialog._tagCountTotal);
 }
 
-function showTags(category, subCategory) {
+async function showTags(category, subCategory) {
+    if (category === '灵感发现' && !isInspirationSubLoaded(subCategory)) {
+        showTagSelectorLoading();
+        const ok = await ensureInspirationSub(subCategory);
+        if (!ok) return;
+        if (tagSelectorDialog.activeCategory !== category
+            || tagSelectorDialog.activeSubCategory !== subCategory) return;
+    }
     if (tagSelectorDialog.selectedTagsList && tagSelectorDialog.hintText && tagSelectorDialog.selectedCount) {
         tagSelectorDialog.hintText.textContent = $t('noTagsSelected');
         
@@ -7813,9 +7935,8 @@ function setupTagContentEventDelegation(tagContent, isCustomCategory) {
 }
 
 async function showCustomTagManagement() {
-    if (!tagsData || !tagsData['自定义']) {
-        await loadTagsData();
-    }
+    await ensureTagsData();
+    await refreshCustomTagsData();
     await loadCustomTagCategories();
     hideTagCountInfo();
     const tagContent = tagSelectorDialog.tagContent;
@@ -8092,7 +8213,7 @@ async function showCustomTagManagement() {
                     if (response.ok) {
                         const result = await response.json();
                         showToast($t('restoreSuccess'), 'success');
-                        await loadTagsData();
+                        await refreshCustomTagsData();
                         await loadCustomTagCategories();
                         showCustomTagManagement();
                     } else {
@@ -8731,7 +8852,7 @@ function showCategoryDropdown(anchorEl, filterSelect, updateFilterOptions) {
                         });
                         if (response.ok) {
                             customTagCategories = customTagCategories.filter(c => c !== cat);
-                            await loadTagsData();
+                            await refreshCustomTagsData();
                             renderCategoryList();
                             if (updateFilterOptions) updateFilterOptions();
                             showToast($t('categoryDeletedSuccess'), 'success');
@@ -9360,7 +9481,7 @@ function createTagManagementForm(tagToEdit = null) {
             
             const result = await response.json();
             if (response.ok) {
-                await loadTagsData();
+                await refreshCustomTagsData();
                 
                 const customTags = tagsData['自定义']?.['我的标签'] || [];
                 customTags.forEach(tag => {
@@ -10231,6 +10352,43 @@ function handleSearch(query) {
     const scopePath = tagSelectorDialog.searchScope === 'group' ? getActiveCategoryPath() : null;
     const results = searchTags(q, scopePath);
     showSearchResults(results, q, scopePath);
+
+    if (!scopePath || scopePath[0] === '灵感发现') {
+        fillInspirationForSearch(q);
+    }
+}
+
+// 搜索时补齐尚未加载的灵感发现分组，加载完成后自动刷新搜索结果
+let inspirationSearchFilling = false;
+
+async function fillInspirationForSearch(query) {
+    if (inspirationSearchFilling) return;
+    const inspiration = tagsData?.['灵感发现'];
+    if (!inspiration) return;
+
+    const missing = Object.keys(inspiration).filter(name => (
+        !isInspirationSubLoaded(name) && (adultContentEnabled || name !== '涩境')
+    ));
+    if (missing.length === 0) return;
+
+    inspirationSearchFilling = true;
+    try {
+        let loadedAny = false;
+        for (const name of missing) {
+            if (!tagSelectorDialog || tagSelectorDialog.activeSearchQuery !== query) return;
+            const ok = await ensureInspirationSub(name);
+            loadedAny = loadedAny || ok;
+        }
+
+        if (loadedAny
+            && tagSelectorDialog
+            && tagSelectorDialog.style.display === 'block'
+            && tagSelectorDialog.activeSearchQuery === query) {
+            handleSearch(query);
+        }
+    } finally {
+        inspirationSearchFilling = false;
+    }
 }
 
 function getActiveCategoryPath() {
@@ -11280,7 +11438,7 @@ function showSaveToCustomDialog(prompt) {
 
             const result = await response.json();
             if (response.ok) {
-                await loadTagsData();
+                await refreshCustomTagsData();
                 showToast($t('saveSuccess'), 'success');
                 overlay.remove();
             } else {

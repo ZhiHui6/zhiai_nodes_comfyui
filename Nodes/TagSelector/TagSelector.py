@@ -1,5 +1,8 @@
 import os
 import json
+import gzip
+import asyncio
+import threading
 import requests
 import base64
 import random
@@ -40,6 +43,10 @@ def _get_http_session():
 
 class TagSelector:
     DESCRIPTION = "Provides a visual tag selection interface for browsing and searching preset tags, outputting the selection as a comma-separated string."
+
+    _tags_config_cache = None
+    _base_tags_config_cache = None
+    _inspiration_category_cache = {}
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -577,16 +584,72 @@ class TagSelector:
 
     @classmethod
     def get_tags_config(cls):
+        if cls._tags_config_cache is not None:
+            return cls._tags_config_cache
+
         split_dir = os.path.join(os.path.dirname(__file__), "tags_split")
         hierarchy_path = os.path.join(split_dir, "hierarchy.json")
 
         try:
             with open(hierarchy_path, "r", encoding="utf-8") as f:
                 hierarchy = json.load(f)
-            return cls._rebuild_tags_from_hierarchy(split_dir, hierarchy)
+            result = cls._rebuild_tags_from_hierarchy(split_dir, hierarchy)
+            cls._tags_config_cache = result
+            return result
         except (FileNotFoundError, json.JSONDecodeError) as e:
             print(f"Error loading split tags: {e}")
             return {}
+
+    @classmethod
+    def get_base_tags_config(cls):
+        """只加载基础分类，灵感发现返回分组名占位，避免首屏读取大文件"""
+        if cls._base_tags_config_cache is not None:
+            return cls._base_tags_config_cache
+
+        split_dir = os.path.join(os.path.dirname(__file__), "tags_split")
+        hierarchy_path = os.path.join(split_dir, "hierarchy.json")
+
+        try:
+            with open(hierarchy_path, "r", encoding="utf-8") as f:
+                hierarchy = json.load(f)
+
+            result = {}
+            for name, info in hierarchy.items():
+                if name == INSPIRATION_CATEGORY:
+                    result[name] = {
+                        sub: None for sub in (info.get("children") or {}).keys()
+                    }
+                    continue
+                result.update(cls._rebuild_tags_from_hierarchy(split_dir, {name: info}))
+
+            cls._base_tags_config_cache = result
+            return result
+        except (FileNotFoundError, json.JSONDecodeError) as e:
+            print(f"Error loading base tags: {e}")
+            return {}
+
+    @classmethod
+    def get_inspiration_category(cls, name):
+        cached = cls._inspiration_category_cache.get(name)
+        if cached is not None:
+            return cached
+
+        split_dir = os.path.join(os.path.dirname(__file__), "tags_split")
+        hierarchy_path = os.path.join(split_dir, "hierarchy.json")
+
+        with open(hierarchy_path, "r", encoding="utf-8") as f:
+            hierarchy = json.load(f)
+
+        children = (hierarchy.get(INSPIRATION_CATEGORY) or {}).get("children") or {}
+        info = children.get(name)
+        if not info or not info.get("file"):
+            raise KeyError(name)
+
+        with open(os.path.join(split_dir, info["file"]), "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        cls._inspiration_category_cache[name] = data
+        return data
 
     @classmethod
     def _rebuild_tags_from_hierarchy(cls, split_dir, hierarchy):
@@ -729,26 +792,90 @@ async def save_random_settings(request):
         return web.json_response({"error": str(e)}, status=500)
 
 
+_payload_cache = {}
+_payload_lock = threading.Lock()
+INSPIRATION_CATEGORY = "灵感发现"
+
+
+def _user_tags_stamp():
+    path = os.path.join(os.path.dirname(__file__), "user_tags.json")
+    try:
+        stat = os.stat(path)
+        return (stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        return (0, 0)
+
+
+def _build_base_payload():
+    data = dict(TagSelector.get_base_tags_config() or {})
+    data["自定义"] = {"我的标签": TagSelector.get_user_tags() or {}}
+    return data
+
+
+def _build_inspiration_payload(name):
+    data = TagSelector.get_inspiration_category(name)
+    return {INSPIRATION_CATEGORY: {name: data}}
+
+
+def _get_cached_payload(key, stamp, builder):
+    entry = _payload_cache.get(key)
+    if entry is not None and entry["stamp"] == stamp:
+        return entry
+
+    with _payload_lock:
+        entry = _payload_cache.get(key)
+        if entry is not None and entry["stamp"] == stamp:
+            return entry
+
+        data = builder()
+        plain = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+        entry = {"stamp": stamp, "plain": plain, "gzip": gzip.compress(plain, 5)}
+        _payload_cache[key] = entry
+        return entry
+
+
+async def _payload_response(request, entry):
+    use_gzip = "gzip" in request.headers.get("Accept-Encoding", "").lower()
+    # 直接返回已压缩字节，使用 StreamResponse 避免被 ComfyUI 的 compress_body 中间件二次压缩
+    response = web.StreamResponse(
+        headers={
+            "Content-Type": "application/json; charset=utf-8",
+            **({"Content-Encoding": "gzip"} if use_gzip else {}),
+        }
+    )
+    await response.prepare(request)
+    await response.write(entry["gzip"] if use_gzip else entry["plain"])
+    await response.write_eof()
+    return response
+
+
 @PromptServer.instance.routes.get("/zhiai/tags")
 async def get_tags(request):
     try:
-        tags_data = TagSelector.get_tags_config()
-        user_tags = TagSelector.get_user_tags()
-
-        if not tags_data:
-            tags_data = {}
-
-        if user_tags:
-            tags_data["自定义"] = {"我的标签": user_tags}
-        else:
-            tags_data["自定义"] = {"我的标签": {}}
-
-        return web.json_response(
-            tags_data,
-            dumps=lambda data: json.dumps(
-                data, ensure_ascii=False, separators=(",", ":")
-            ),
+        stamp = _user_tags_stamp()
+        entry = await asyncio.to_thread(
+            _get_cached_payload, ("base",), stamp, _build_base_payload
         )
+        return await _payload_response(request, entry)
+    except Exception as e:
+        return web.json_response({"error": str(e)}, status=500)
+
+
+@PromptServer.instance.routes.get("/zhiai/tags/inspiration/{name}")
+async def get_inspiration_tags(request):
+    name = request.match_info.get("name", "")
+    try:
+        entry = await asyncio.to_thread(
+            _get_cached_payload,
+            ("inspiration", name),
+            0,
+            lambda: _build_inspiration_payload(name),
+        )
+        return await _payload_response(request, entry)
+    except KeyError:
+        return web.json_response({"error": "category not found"}, status=404)
     except Exception as e:
         return web.json_response({"error": str(e)}, status=500)
 
@@ -906,7 +1033,7 @@ async def save_user_tag_categories(request):
         os.makedirs(os.path.dirname(categories_path), exist_ok=True)
         with open(categories_path, "w", encoding="utf-8") as f:
             json.dump(categories, f, ensure_ascii=False, indent=2)
-        return web.json_response({"success": True, "message": "分类保存成功"})
+        return web.json_response({"success": True, "message": "分组保存成功"})
     except Exception as e:
         return web.json_response({"error": str(e)}, status=500)
 
@@ -917,7 +1044,7 @@ async def delete_user_tag_category(request):
         data = await request.json()
         category_name = data.get("name", "").strip()
         if not category_name:
-            return web.json_response({"error": "分类名称不能为空"}, status=400)
+            return web.json_response({"error": "分组名称不能为空"}, status=400)
 
         categories_path = os.path.join(os.path.dirname(__file__), "user_tag_categories.json")
         try:
@@ -937,7 +1064,7 @@ async def delete_user_tag_category(request):
                 del tag_data["category"]
         TagSelector.save_user_tags(user_tags)
 
-        return web.json_response({"success": True, "message": "分类删除成功"})
+        return web.json_response({"success": True, "message": "分组删除成功"})
     except Exception as e:
         return web.json_response({"error": str(e)}, status=500)
 
@@ -955,7 +1082,7 @@ async def delete_all_user_tag_categories(request):
                 del tag_data["category"]
         TagSelector.save_user_tags(user_tags)
 
-        return web.json_response({"success": True, "message": "所有分类删除成功"})
+        return web.json_response({"success": True, "message": "所有分组删除成功"})
     except Exception as e:
         return web.json_response({"error": str(e)}, status=500)
 
