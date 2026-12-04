@@ -52,11 +52,11 @@ class TagSelector:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "random_logic": (
-                    ["Disabled", "Random Tags", "Character Extractor", "Inspiration Sets"],
+                "auto_random": (
+                    "BOOLEAN",
                     {
-                        "default": "Disabled",
-                        "tooltip": "Select random tag generation logic: Disabled - disable random function; Random Tags - generate tags using rules configured in the random tags interface; Character Extractor - use the character extractor feature to get tags; Inspiration Sets - draw one full prompt from the inspiration categories enabled in the random tags interface",
+                        "default": False,
+                        "tooltip": "自动随机开关：开启后按「随机标签」设置界面中选定的随机源抽取内容（常规标签/灵感发现全部或指定子分组/角色提取器）",
                     },
                 ),
                 "tag_edit": (
@@ -81,33 +81,42 @@ class TagSelector:
 
     def process_tags(
         self,
-        random_logic,
+        auto_random,
         tag_edit,
         unique_id=None,
         extra_pnginfo=None,
     ):
-        if random_logic == "Random Tags":
-            random_tags = self._generate_random_tags()
-            if random_tags:
-                processed_tags = self.clean_tags(random_tags)
-            else:
-                processed_tags = self.clean_tags(tag_edit)
-        elif random_logic == "Character Extractor":
-            extractor_tags = self._generate_extractor_tags()
-            if extractor_tags:
-                processed_tags = self.clean_tags(extractor_tags)
-            else:
-                processed_tags = self.clean_tags(tag_edit)
-        elif random_logic == "Inspiration Sets":
-            inspiration_prompt = self._generate_inspiration_prompt()
-            if inspiration_prompt:
-                processed_tags = self.clean_tags(inspiration_prompt)
-            else:
-                processed_tags = self.clean_tags(tag_edit)
-        else:
-            processed_tags = self.clean_tags(tag_edit)
+        if not auto_random:
+            return (self.clean_tags(tag_edit),)
 
-        return (processed_tags,)
+        try:
+            random_settings = self.get_random_settings()
+            if not self._normalize_random_settings(random_settings):
+                return (self.clean_tags(tag_edit),)
+
+            source = random_settings.get("randomSource") or "regular"
+            content = self._generate_for_source(source)
+            print(
+                f"[Zhiai] Auto random: source={source}, content_length={len(content or '')}"
+            )
+            return (self.clean_tags(content or tag_edit),)
+        except Exception as e:
+            print(f"[Zhiai] Auto random error: {e}")
+            import traceback
+            traceback.print_exc()
+            return (self.clean_tags(tag_edit),)
+
+    def _generate_for_source(self, source):
+        if source == "regular":
+            return self._generate_random_tags()
+        if source == "extractor":
+            return self._generate_extractor_tags()
+        if source == "inspiration":
+            return self._generate_inspiration_prompt()
+        if isinstance(source, str) and source.startswith("inspiration."):
+            return self._generate_inspiration_prompt(source.split(".", 1)[1])
+        print(f"[Zhiai] Auto random: unknown source '{source}'")
+        return ""
 
     def _generate_random_tags(self):
         try:
@@ -182,7 +191,7 @@ class TagSelector:
             traceback.print_exc()
             return ""
 
-    def _generate_inspiration_prompt(self):
+    def _generate_inspiration_prompt(self, group=None):
         try:
             tags_data = self.get_tags_config()
             if not tags_data:
@@ -190,39 +199,35 @@ class TagSelector:
                 return ""
 
             random_settings = self.get_random_settings()
-            if not self._normalize_random_settings(random_settings):
-                return ""
+            if not isinstance(random_settings, dict):
+                random_settings = {}
+            include_nsfw = random_settings.get("includeNSFW") is True
 
-            pools = []
-            for path, weight, _count in self._iter_random_category_entries(
-                random_settings
-            ):
-                if not path.startswith("灵感发现."):
+            if group:
+                groups = [group]
+            else:
+                groups = list((tags_data.get("灵感发现") or {}).keys())
+
+            values = []
+            for name in groups:
+                if name == "涩境" and not include_nsfw:
                     continue
-                values = [
+                values.extend(
                     value
-                    for value in self._get_tags_from_category_path(tags_data, path)
+                    for value in self._get_tags_from_category_path(
+                        tags_data, f"灵感发现.{name}"
+                    )
                     if value
-                ]
-                if values:
-                    pools.append((weight, list(dict.fromkeys(values))))
+                )
 
-            if not pools:
-                print("[Zhiai] Inspiration Sets: No enabled inspiration categories")
+            if not values:
+                print("[Zhiai] Inspiration Sets: No available inspiration prompts")
                 return ""
 
-            total_weight = sum(weight for weight, _ in pools)
-            roll = random.random() * total_weight
-            cumulative = 0.0
-            chosen = pools[-1][1]
-            for weight, values in pools:
-                cumulative += weight
-                if roll <= cumulative:
-                    chosen = values
-                    break
-
-            result = random.choice(chosen)
-            print(f"[Zhiai] Inspiration Sets: picked from {len(pools)} pools, length={len(result)}")
+            result = random.choice(list(dict.fromkeys(values)))
+            print(
+                f"[Zhiai] Inspiration Sets: groups={groups}, picked length={len(result)}"
+            )
             return result
 
         except Exception as e:
@@ -367,8 +372,8 @@ class TagSelector:
         extract(obj)
         return tags
 
-    @staticmethod
-    def _normalize_random_settings(settings):
+    @classmethod
+    def _normalize_random_settings(cls, settings):
         if not isinstance(settings, dict):
             return None
 
@@ -393,7 +398,70 @@ class TagSelector:
             target_min, target_max = target_max, target_min
         settings["totalTagsRange"] = {"min": target_min, "max": target_max}
         settings.pop("limitTotalTags", None)
+        settings["randomSource"] = cls._normalize_random_source(settings)
+        settings.pop("randomSources", None)
         return settings
+
+    @staticmethod
+    def _is_valid_random_source(source):
+        if source in ("regular", "inspiration", "extractor"):
+            return True
+        return (
+            isinstance(source, str)
+            and source.startswith("inspiration.")
+            and len(source) > len("inspiration.")
+        )
+
+    @classmethod
+    def _normalize_random_source(cls, settings):
+        raw_source = settings.get("randomSource")
+        if cls._is_valid_random_source(raw_source):
+            if raw_source == "inspiration.涩境" and settings.get("includeNSFW") is not True:
+                return "inspiration"
+            return raw_source
+
+        legacy = settings.get("randomSources")
+        if not isinstance(legacy, dict):
+            return "regular"
+
+        enabled = []
+        for key, setting in legacy.items():
+            if not isinstance(setting, dict) or not setting.get("enabled"):
+                continue
+            try:
+                weight = float(setting.get("weight") or 0)
+            except (TypeError, ValueError):
+                weight = 0
+            if weight <= 0:
+                continue
+            if key in ("regular", "extractor", "inspiration") or key.startswith(
+                "inspiration."
+            ):
+                enabled.append((key, weight))
+
+        if not enabled:
+            return "regular"
+
+        # 旧配置同时启用多个灵感子分组时，视为选择了“全部子分组”
+        inspiration_groups = {
+            key for key, _ in enabled if key.startswith("inspiration.")
+        }
+        if len(inspiration_groups) > 1:
+            inspiration_weight = max(
+                weight
+                for key, weight in enabled
+                if key == "inspiration" or key.startswith("inspiration.")
+            )
+            enabled = [
+                (key, weight)
+                for key, weight in enabled
+                if not key.startswith("inspiration.")
+            ]
+            enabled.append(("inspiration", inspiration_weight))
+
+        priority = {"regular": 0, "inspiration": 1, "extractor": 3}
+        enabled.sort(key=lambda item: (-item[1], priority.get(item[0], 2)))
+        return enabled[0][0]
 
     @staticmethod
     def _iter_random_category_entries(random_settings):
@@ -401,6 +469,8 @@ class TagSelector:
         include_nsfw = random_settings.get("includeNSFW") is True
 
         def is_acceptable(path):
+            if path.startswith("灵感发现."):
+                return False
             parts = path.split(".")
             if any(part in excluded for part in parts):
                 return False
@@ -468,15 +538,15 @@ class TagSelector:
     @classmethod
     def IS_CHANGED(
         cls,
-        random_logic,
+        auto_random,
         tag_edit,
         unique_id=None,
         extra_pnginfo=None,
     ):
-        if random_logic != "Disabled":
+        if auto_random:
             import time
 
-            return f"{tag_edit}_{random_logic}_{time.time()}"
+            return f"{tag_edit}_{auto_random}_{time.time()}"
         return tag_edit
 
     @classmethod
@@ -580,6 +650,7 @@ class TagSelector:
             },
             "includeNSFW": False,
             "totalTagsRange": {"min": 12, "max": 20},
+            "randomSource": "regular",
         }
 
     @classmethod
@@ -781,6 +852,8 @@ async def get_random_settings(request):
 async def save_random_settings(request):
     try:
         data = await request.json()
+        if isinstance(data, dict):
+            TagSelector._normalize_random_settings(data)
 
         if TagSelector.save_random_settings(data):
             return web.json_response(

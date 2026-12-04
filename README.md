@@ -232,11 +232,11 @@
 
 <b>参数说明</b>：
 - <b>tag_edit：</b>手动编辑的标签文本，支持直接输入或粘贴
-- <b>random_logic：</b>随机逻辑选择（Disabled/Random Tags/Character Extractor/Inspiration Sets）
-  - <b>Disabled：</b>禁用随机功能
-  - <b>Random Tags：</b>使用随机标签界面中配置的规则生成标签
-  - <b>Character Extractor：</b>使用角色提取器功能获取标签
-  - <b>Inspiration Sets：</b>从随机标签界面已启用的灵感发现分类中按权重抽取 1 条完整提示词
+- <b>auto_random：</b>自动随机开关（关闭时直接输出 tag_edit）
+  - <b>开启：</b>在「随机标签」设置界面的「随机源选择」下拉菜单中选择本次使用的来源
+  - <b>常规标签随机：</b>使用分类权重设置生成标签
+  - <b>灵感发现：</b>可选择全部子分组，也可指定智爱、KOOK、大呲花、涩境、纯境中的单个子分组抽取完整提示词
+  - <b>角色提取器：</b>调用角色提取器获取提示词
 - <b>expand_mode：</b>扩写模式选择（Disabled/Tag Style/Natural Language/Structured JSON）
 - <b>output_language：</b>扩写结果语言（Chinese/English）
 - <b>platform：</b>API平台选择（auto自动选择可用平台）

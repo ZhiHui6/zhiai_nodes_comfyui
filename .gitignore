@@ -18,3 +18,24 @@ docs/
 .qoder-cn/
 .deepseek/
 .deepseek-harness/
+
+# ===== User-local config / runtime data (may contain private settings, do not commit) =====
+# TagSelector: random weights, extractor settings, custom tags/groups, preview images
+Nodes/TagSelector/random_settings.json
+Nodes/TagSelector/extractor_settings.json
+Nodes/TagSelector/user_tags.json
+Nodes/TagSelector/user_tag_categories.json
+Nodes/TagSelector/user_categories.json
+Nodes/TagSelector/user_images/
+# Per-node local configs (may contain API endpoints, keys, and local paths)
+Nodes/LMStudio/lmstudio_config.json
+Nodes/MultiPlatformTranslate/MultiPlatformTranslateConfig.json
+Nodes/PhotographPromptGen/user_options.json
+Nodes/PromptGallery/PromptGallerySettings.json
+Nodes/PromptCardSelector/prompt_card_pool_settings.json
+# User-defined content
+Nodes/PromptCardSelector/User-defined/
+config/lora_presets.json
+# User-defined prompt templates and categories
+templates/system_prompt_templates.json
+templates/template_categories.json

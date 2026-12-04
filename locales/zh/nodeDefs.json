@@ -291,8 +291,8 @@
         "display_name": "标签选择器",
         "description": "可视化浏览并搜索预设标签，选中的标签以逗号分隔输出。",
         "inputs": {
-            "random_logic": {
-                "name": "随机逻辑"
+            "auto_random": {
+                "name": "自动随机"
             },
             "tag_edit": {
                 "name": "标签编辑"

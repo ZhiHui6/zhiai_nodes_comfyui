@@ -1110,6 +1110,8 @@ if PROMPT_SERVER_AVAILABLE:
     _TEMPLATES_DIR = os.path.join(_PLUGIN_ROOT, "templates")
     IUO_TEMPLATES_FILE = os.path.join(_TEMPLATES_DIR, "system_prompt_templates.json")
     IUO_CATEGORIES_FILE = os.path.join(_TEMPLATES_DIR, "template_categories.json")
+    # 内置默认分类种子：分类文件缺失时使用，保证新安装仍有默认分类
+    IUO_DEFAULT_CATEGORIES = ("图片反推", "视频反推", "音频反推", "提示词优化")
 
     def _clean_category(value):
         text = "".join(ch for ch in str(value or "").strip() if ch >= " " and ch != "\x7f")
@@ -1146,20 +1148,21 @@ if PROMPT_SERVER_AVAILABLE:
             return False
 
     def _load_iuo_categories():
-        if os.path.exists(IUO_CATEGORIES_FILE):
-            try:
-                with open(IUO_CATEGORIES_FILE, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                items = data.get("categories", []) if isinstance(data, dict) else data
-                names = []
-                for item in items if isinstance(items, list) else []:
-                    name = _clean_category(item)
-                    if name and name not in names:
-                        names.append(name)
-                return names
-            except Exception:
-                pass
-        return []
+        if not os.path.exists(IUO_CATEGORIES_FILE):
+            return list(IUO_DEFAULT_CATEGORIES)
+        try:
+            with open(IUO_CATEGORIES_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            items = data.get("categories", []) if isinstance(data, dict) else data
+            names = []
+            for item in items if isinstance(items, list) else []:
+                name = _clean_category(item)
+                if name and name not in names:
+                    names.append(name)
+            return names
+        except Exception:
+            pass
+        return list(IUO_DEFAULT_CATEGORIES)
 
     def _save_iuo_categories(categories):
         try:

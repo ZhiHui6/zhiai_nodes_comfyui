@@ -481,6 +481,7 @@ function getDescriptionHTML() {
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('random1')}</li>
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('random2')}</li>
 <li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('random3')}</li>
+<li style="margin:4px 0;padding-left:6px;list-style:none;position:relative;color:#e2e8f0;">${$t('random4')}</li>
 </ul>
 <h4 style="margin:12px 0 8px 0;color:#38bdf8;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">${$t('inputTitle')}</h4>
 <ul style="margin:0;padding:0;">
@@ -894,7 +895,8 @@ function applyInputBtnVisibility() {
     app.graph?.setDirtyCanvas?.(true, true);
 }
 
-const RANDOM_LOGIC_VALUES = new Set(["Disabled", "Random Tags", "Character Extractor", "Inspiration Sets"]);
+// 旧版 random_logic 下拉值，仅用于旧工作流 widgets_values 迁移
+const LEGACY_RANDOM_LOGIC_VALUES = new Set(["Disabled", "Random Tags", "Character Extractor", "Inspiration Sets"]);
 
 app.registerExtension({
     name: "zhiai.TagSelector",
@@ -1052,32 +1054,44 @@ app.registerExtension({
             nodeType.prototype.configure = function (info) {
                 const values = info && Array.isArray(info.widgets_values) ? info.widgets_values : null;
                 if (values && values.length >= 2) {
-                    const isRandomLogic = (value) => RANDOM_LOGIC_VALUES.has(String(value));
-                    const isLegacyLayout =
-                        values.length >= 6 &&
-                        isRandomLogic(values[0]) &&
-                        typeof values[4] === "number";
-
-                    let randomLogic;
-                    let tagEdit;
-                    if (isLegacyLayout) {
-                        randomLogic = values[0];
-                        tagEdit = values[5];
-                    } else if (values.length >= 6) {
-                        randomLogic = values[1];
-                        tagEdit = values[0];
-                    } else if (isRandomLogic(values[0]) && !isRandomLogic(values[1])) {
-                        randomLogic = values[0];
-                        tagEdit = values[1];
-                    } else if (isRandomLogic(values[1]) && !isRandomLogic(values[0])) {
-                        randomLogic = values[1];
-                        tagEdit = values[0];
+                    if (typeof values[0] === "boolean") {
+                        info = { ...info, widgets_values: [values[0], values[1]] };
                     } else {
-                        randomLogic = values[0];
-                        tagEdit = values[1];
-                    }
+                        const isLegacyLogic = (value) => LEGACY_RANDOM_LOGIC_VALUES.has(String(value));
+                        const isLegacyLayout =
+                            values.length >= 6 &&
+                            isLegacyLogic(values[0]) &&
+                            typeof values[4] === "number";
 
-                    info = { ...info, widgets_values: [randomLogic, tagEdit] };
+                        let legacyLogic;
+                        let tagEdit;
+                        if (isLegacyLayout) {
+                            legacyLogic = values[0];
+                            tagEdit = values[5];
+                        } else if (values.length >= 6) {
+                            legacyLogic = values[1];
+                            tagEdit = values[0];
+                        } else if (isLegacyLogic(values[0]) && !isLegacyLogic(values[1])) {
+                            legacyLogic = values[0];
+                            tagEdit = values[1];
+                        } else if (isLegacyLogic(values[1]) && !isLegacyLogic(values[0])) {
+                            legacyLogic = values[1];
+                            tagEdit = values[0];
+                        } else {
+                            legacyLogic = values[0];
+                            tagEdit = values[1];
+                        }
+
+                        const autoRandom = (() => {
+                            if (typeof legacyLogic === "boolean") return legacyLogic;
+                            const normalized = String(legacyLogic).toLowerCase();
+                            return !(normalized === "disabled" || normalized === "false" || normalized === "0");
+                        })();
+                        if (isLegacyLogic(legacyLogic)) {
+                            this._legacyRandomLogic = legacyLogic;
+                        }
+                        info = { ...info, widgets_values: [autoRandom, tagEdit] };
+                    }
                 }
                 return configure ? configure.call(this, info) : undefined;
             };
@@ -1426,7 +1440,8 @@ let randomSettings = {
     adultCategories: cloneAdultCategories(),
     includeNSFW: false,
     limitMode: 'fill',
-    totalTagsRange: { min: 12, max: 20 }
+    totalTagsRange: { min: 12, max: 20 },
+    randomSource: 'regular'
 };
 
 const BASE_CATEGORIES = {
@@ -1530,7 +1545,8 @@ function resetRandomSettings() {
         adultCategories: cloneAdultCategories(),
         includeNSFW: false,
         limitMode: 'fill',
-        totalTagsRange: { min: 12, max: 20 }
+        totalTagsRange: { min: 12, max: 20 },
+        randomSource: 'regular'
     };
 }
 
@@ -2833,15 +2849,131 @@ function normalizeLimitMode(settings) {
     return settings.limitMode;
 }
 
+const INSPIRATION_SOURCE_PREFIX = 'inspiration.';
+const RANDOM_SOURCE_REGULAR = 'regular';
+const RANDOM_SOURCE_INSPIRATION = 'inspiration';
+const RANDOM_SOURCE_EXTRACTOR = 'extractor';
+const INSPIRATION_SOURCE_GROUPS = ['智爱', 'KOOK', '大呲花', '纯境', '涩境'];
+const INSPIRATION_ADULT_SOURCE = `${INSPIRATION_SOURCE_PREFIX}涩境`;
+function orderInspirationGroups(groups) {
+    const rank = new Map(INSPIRATION_SOURCE_GROUPS.map((group, index) => [group, index]));
+    return [...groups].sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
+}
+
+let randomSourceFromServer = false;
+let randomSourceDropdownRefresh = null;
+
+function isInspirationSubgroupSource(source) {
+    return typeof source === 'string'
+        && source.startsWith(INSPIRATION_SOURCE_PREFIX)
+        && source.length > INSPIRATION_SOURCE_PREFIX.length;
+}
+
+function isValidRandomSource(source) {
+    return source === RANDOM_SOURCE_REGULAR
+        || source === RANDOM_SOURCE_INSPIRATION
+        || source === RANDOM_SOURCE_EXTRACTOR
+        || isInspirationSubgroupSource(source);
+}
+
+// 将旧版多源权重配置归一化为单一随机源
+function normalizeRandomSource(settings) {
+    if (!settings) return RANDOM_SOURCE_REGULAR;
+    if (isValidRandomSource(settings.randomSource)) {
+        if (settings.randomSource === INSPIRATION_ADULT_SOURCE
+            && settings.includeNSFW !== true) {
+            settings.randomSource = RANDOM_SOURCE_INSPIRATION;
+        }
+        delete settings.randomSources;
+        return settings.randomSource;
+    }
+
+    const legacy = settings.randomSources;
+    let source = RANDOM_SOURCE_REGULAR;
+    if (legacy && typeof legacy === 'object') {
+        const enabled = Object.entries(legacy)
+            .filter(([, conf]) => conf
+                && conf.enabled === true
+                && Number(conf.weight) > 0)
+            .map(([key, conf]) => ({ key, weight: Number(conf.weight) || 0 }))
+            .filter((entry) => entry.key === RANDOM_SOURCE_REGULAR
+                || entry.key === RANDOM_SOURCE_INSPIRATION
+                || entry.key === RANDOM_SOURCE_EXTRACTOR
+                || isInspirationSubgroupSource(entry.key));
+
+        if (enabled.length > 0) {
+            let candidates = enabled;
+            const inspirationGroups = new Set(
+                enabled
+                    .map((entry) => entry.key)
+                    .filter(isInspirationSubgroupSource)
+            );
+            // 旧配置同时启用多个子分组时，视为选择了“全部子分组”
+            if (inspirationGroups.size > 1) {
+                const inspirationWeight = Math.max(
+                    ...enabled
+                        .filter((entry) => entry.key === RANDOM_SOURCE_INSPIRATION
+                            || isInspirationSubgroupSource(entry.key))
+                        .map((entry) => entry.weight)
+                );
+                candidates = enabled
+                    .filter((entry) => !isInspirationSubgroupSource(entry.key));
+                candidates.push({
+                    key: RANDOM_SOURCE_INSPIRATION,
+                    weight: inspirationWeight
+                });
+            }
+            const priority = {
+                [RANDOM_SOURCE_REGULAR]: 0,
+                [RANDOM_SOURCE_INSPIRATION]: 1,
+                [RANDOM_SOURCE_EXTRACTOR]: 3
+            };
+            candidates.sort((a, b) => (b.weight - a.weight)
+                || ((priority[a.key] ?? 2) - (priority[b.key] ?? 2)));
+            source = candidates[0].key;
+        }
+    }
+
+    settings.randomSource = source;
+    delete settings.randomSources;
+    return source;
+}
+
+function getRandomSourceGroups() {
+    const groups = Object.keys(tagsData?.['灵感发现'] || {});
+    return groups.length ? orderInspirationGroups(groups) : [...INSPIRATION_SOURCE_GROUPS];
+}
+
+// 旧 random_logic 模式的一次性随机源迁移（仅在设置文件尚无随机源配置时执行）
+function applyLegacyRandomSourceMigration(node) {
+    if (!node || !node._legacyRandomLogic) return;
+    const legacy = node._legacyRandomLogic;
+    node._legacyRandomLogic = null;
+    if (randomSourceFromServer) return;
+
+    if (legacy === 'Character Extractor') {
+        randomSettings.randomSource = RANDOM_SOURCE_EXTRACTOR;
+    } else if (legacy === 'Inspiration Sets') {
+        randomSettings.randomSource = RANDOM_SOURCE_INSPIRATION;
+    } else {
+        randomSettings.randomSource = RANDOM_SOURCE_REGULAR;
+    }
+    delete randomSettings.randomSources;
+    saveRandomSettings();
+}
+
 async function loadRandomSettings() {
     try {
         const response = await fetch('/zhiai/random_settings');
         if (response.ok) {
             const data = await response.json();
             if (data) {
+                randomSourceFromServer = isValidRandomSource(data.randomSource)
+                    || !!(data.randomSources && typeof data.randomSources === 'object');
                 randomSettings = { ...randomSettings, ...data };
                 normalizeLimitMode(randomSettings);
                 normalizeAdultCategories(randomSettings);
+                normalizeRandomSource(randomSettings);
                 log('Random settings loaded:', randomSettings);
             }
         }
@@ -2870,6 +3002,27 @@ async function saveExtractorSettings() {
             body: JSON.stringify({ enabled: true, ...extractorSettings })
         });
     } catch (error) {}
+}
+
+async function requestCharacterPrompt(options = {}) {
+    const seed = Number.isFinite(options.seed) ? options.seed : (extractorSettings.seed ?? -1);
+    const excluded = options.excluded ?? extractorSettings.excluded ?? '';
+    const customPrompt = options.customPrompt ?? extractorSettings.customPrompt ?? '';
+    try {
+        const response = await fetch('/zhiai/cosplay-prompt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ seed, excluded, custom_prompt: customPrompt })
+        });
+        const result = await response.json();
+        return {
+            success: !!(result && result.success),
+            prompt: (result && result.prompt) || '',
+            error: (result && result.error) || ''
+        };
+    } catch (error) {
+        return { success: false, prompt: '', error: error.message };
+    }
 }
 
 async function saveRandomSettings() {
@@ -2904,12 +3057,7 @@ function isInspirationAdultBlocked(path) {
     return !adultContentEnabled || randomSettings.includeNSFW !== true;
 }
 
-function generateRandomCombination() {
-    if (!window.tagsData) {
-        alert($t('noTagsData'));
-        return;
-    }
-
+function generateRegularRandomTags() {
     let generatedTags = [];
     const usedTags = new Set();
 
@@ -2929,7 +3077,7 @@ function generateRandomCombination() {
 
     if (enabledCategories.length === 0) {
         alert($t('noCategoriesEnabled'));
-        return;
+        return [];
     }
 
     enabledCategories.forEach(categoryPath => {
@@ -2991,28 +3139,110 @@ function generateRandomCombination() {
         );
     }
 
-    if (generatedTags.length > 0) {
-        if (window.selectedTags) {
-            window.selectedTags.clear();
-        }
-        
-        generatedTags.forEach(tag => {
-            const tagValue = tag.value || tag.display;
-            if (window.selectedTags) {
-                window.selectedTags.set(tagValue, 1.0);
-            }
-        });
-        
-        if (window.updateSelectedTags) {
-            window.updateSelectedTags();
-        }
-        if (window.updateSelectedTagsOverview) {
-            window.updateSelectedTagsOverview();
-        }
-        if (window.updateCategoryRedDots) {
-            window.updateCategoryRedDots();
-        }
+    return generatedTags;
+}
+
+function applyGeneratedTagsToSelection(generatedTags) {
+    if (!generatedTags.length) return;
+
+    if (window.selectedTags) {
+        window.selectedTags.clear();
     }
+
+    generatedTags.forEach(tag => {
+        const tagValue = tag.value || tag.display;
+        if (window.selectedTags) {
+            window.selectedTags.set(tagValue, 1.0);
+        }
+    });
+
+    if (window.updateSelectedTags) {
+        window.updateSelectedTags();
+    }
+    if (window.updateSelectedTagsOverview) {
+        window.updateSelectedTagsOverview();
+    }
+    if (window.updateCategoryRedDots) {
+        window.updateCategoryRedDots();
+    }
+}
+
+function applyGeneratedPromptToSelection(prompt, displayName) {
+    if (!prompt || !window.selectedTags) return;
+
+    window.selectedTags.clear();
+    selectedTagDisplays.clear();
+    window.selectedTags.set(prompt, 1.0);
+    if (displayName) selectedTagDisplays.set(prompt, displayName);
+
+    if (window.updateSelectedTags) {
+        window.updateSelectedTags();
+    }
+    if (window.updateSelectedTagsOverview) {
+        window.updateSelectedTagsOverview();
+    }
+    if (window.updateCategoryRedDots) {
+        window.updateCategoryRedDots();
+    }
+}
+
+async function generateRandomCombination() {
+    if (!window.tagsData) {
+        alert($t('noTagsData'));
+        return;
+    }
+
+    const source = normalizeRandomSource(randomSettings);
+
+    if (source === RANDOM_SOURCE_EXTRACTOR) {
+        showToast($t('characterFetching'), 'info', 2000);
+        await loadExtractorSettings();
+        const result = await requestCharacterPrompt();
+        if (result && result.success && result.prompt) {
+            applyGeneratedPromptToSelection(result.prompt, $t('randomSourceExtractor'));
+            showToast($t('randomSourceApplied'), 'success');
+        } else {
+            showToast($t('characterFetchFailed') + ((result && result.error) || ''), 'error');
+        }
+        return;
+    }
+
+    if (source === RANDOM_SOURCE_INSPIRATION || isInspirationSubgroupSource(source)) {
+        const requestedGroup = isInspirationSubgroupSource(source)
+            ? source.slice(INSPIRATION_SOURCE_PREFIX.length)
+            : null;
+        if (requestedGroup === '涩境' && randomSettings.includeNSFW !== true) {
+            showToast($t('randomSourceAdultLocked'), 'error');
+            return;
+        }
+        showToast($t('loading'), 'info', 1500);
+        const groups = (requestedGroup
+            ? [requestedGroup]
+            : getRandomSourceGroups()
+                .filter((group) => group !== '涩境' || randomSettings.includeNSFW === true))
+            .sort(() => Math.random() - 0.5);
+
+        for (const group of groups) {
+            const ok = await ensureInspirationSub(group);
+            if (!ok) continue;
+            const items = tagsData?.['灵感发现']?.[group] || [];
+            if (!items.length) continue;
+            const picked = items[Math.floor(Math.random() * items.length)];
+            const prompt = picked && (picked.value || picked.display);
+            if (prompt) {
+                applyGeneratedPromptToSelection(
+                    prompt,
+                    `${$t('randomSourceInspiration')} · ${$tc(group)}`
+                );
+                showToast($t('randomSourceApplied'), 'success');
+                return;
+            }
+        }
+        showToast($t('emptyCategoryTags'), 'error');
+        return;
+    }
+
+    applyGeneratedTagsToSelection(generateRegularRandomTags());
 }
 
 function getTagsFromCategoryPath(categoryPath) {
@@ -4228,13 +4458,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
         }
 
         try {
-            const response = await fetch('/zhiai/cosplay-prompt', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ seed, excluded, custom_prompt: customPrompt })
-            });
-
-            const result = await response.json();
+            const result = await requestCharacterPrompt({ seed, excluded, customPrompt });
 
             if (result.success) {
                 tagSelectorDialog.lastFetchedPrompt = result.prompt;
@@ -5420,8 +5644,12 @@ function showSettingsDropdown(anchorEl) {
                 adultUnlockTimestamp = 0;
                 if (randomSettings.includeNSFW) {
                     randomSettings.includeNSFW = false;
+                    if (randomSettings.randomSource === INSPIRATION_ADULT_SOURCE) {
+                        randomSettings.randomSource = RANDOM_SOURCE_INSPIRATION;
+                    }
                     saveRandomSettings();
                 }
+                if (randomSourceDropdownRefresh) randomSourceDropdownRefresh();
                 let inspirationDisabled = false;
                 INSPIRATION_GATED_PATHS.forEach(path => {
                     const setting = randomSettings.categories?.[path];
@@ -5494,8 +5722,12 @@ function createAdultToggleButton() {
                 adultUnlockTimestamp = 0;
                 if (randomSettings.includeNSFW) {
                     randomSettings.includeNSFW = false;
+                    if (randomSettings.randomSource === INSPIRATION_ADULT_SOURCE) {
+                        randomSettings.randomSource = RANDOM_SOURCE_INSPIRATION;
+                    }
                     saveRandomSettings();
                 }
+                if (randomSourceDropdownRefresh) randomSourceDropdownRefresh();
                 let inspirationDisabled = false;
                 INSPIRATION_GATED_PATHS.forEach(path => {
                     const setting = randomSettings.categories?.[path];
@@ -6639,6 +6871,9 @@ function restoreSubCategories(category, savedState) {
     if (category === '灵感发现' && !adultContentEnabled) {
         subCategoryKeys = subCategoryKeys.filter(cat => cat !== '涩境');
     }
+    if (category === '灵感发现') {
+        subCategoryKeys = orderInspirationGroups(subCategoryKeys);
+    }
 
     let targetSubCategoryTab = null;
 
@@ -6766,6 +7001,9 @@ function showSubCategories(category) {
     }
     if (category === '灵感发现' && !adultContentEnabled) {
         subCategoryKeys = subCategoryKeys.filter(cat => cat !== '涩境');
+    }
+    if (category === '灵感发现') {
+        subCategoryKeys = orderInspirationGroups(subCategoryKeys);
     }
     
     subCategoryKeys.forEach((subCategory, index) => {
@@ -10619,6 +10857,7 @@ let currentTagSelectorDialog = null;
 
 async function openRandomGeneratorDialog(tagSelectorDlg) {
     await loadRandomSettings();
+    applyLegacyRandomSourceMigration(currentNode);
     
     currentTagSelectorDialog = tagSelectorDlg;
     hideTagCountInfo();
@@ -10718,15 +10957,18 @@ function createRandomGeneratorContent() {
     const presetsSection = createPresetsSection();
     presetsSection.classList.add('presets-section');
 
+    const sourcesSection = createRandomSourcesSection();
+
     const categoriesSection = createCategoriesSection();
     categoriesSection.classList.add('categories-section');
 
-    const topRow = DOM.div(`display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; width: 100%;`);
-    rulesSection.style.minWidth = '0';
+    const topRow = DOM.div(`display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 12px; width: 100%;`);
     globalSection.style.minWidth = '0';
-    topRow.appendChild(rulesSection);
+    sourcesSection.style.minWidth = '0';
+    topRow.appendChild(sourcesSection);
     topRow.appendChild(globalSection);
 
+    content.appendChild(rulesSection);
     content.appendChild(topRow);
     content.appendChild(presetsSection);
     content.appendChild(categoriesSection);
@@ -10741,20 +10983,55 @@ function createTitleIconSvg(svgMarkup) {
     return icon;
 }
 
+let rulesSectionExpanded = false;
+
 function createRulesSection() {
     const section = createSection('sectionBlue', 'rules-section');
+
+    const header = DOM.div(`display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;`);
+    header.classList.add('rules-header');
+
     const title = createTitle($t('rulesTitle'));
+    title.style.margin = '0';
+    title.style.flex = '1';
     title.style.display = 'flex';
     title.style.alignItems = 'center';
     title.style.gap = '6px';
     title.prepend(createTitleIconSvg('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M8 11h8"/><path d="M8 15h6"/></svg>'));
 
+    const toggle = DOM.div(`display: inline-flex; align-items: center; gap: 5px; flex: none; color: ${ZT.textDim}; font-size: ${ZF.micro}; font-weight: 500; transition: color ${ZM.fast} ${ZM.easing};`);
+    const toggleText = DOM.span('');
+    const triangle = DOM.span(`font-size: 10px; line-height: 1;`);
+    toggle.append(toggleText, triangle);
+
+    header.append(title, toggle);
+
+    header.addEventListener('mouseenter', () => {
+        toggle.style.color = ZT.primaryLight;
+    });
+    header.addEventListener('mouseleave', () => {
+        toggle.style.color = ZT.textDim;
+    });
+
     const description = document.createElement('div');
     description.classList.add('rules-content');
     description.innerHTML = $t('rulesDescription');
 
-    section.appendChild(title);
+    const sync = () => {
+        description.style.display = rulesSectionExpanded ? '' : 'none';
+        toggleText.textContent = rulesSectionExpanded ? $t('rulesCollapseHint') : $t('rulesExpandHint');
+        triangle.textContent = rulesSectionExpanded ? '▲' : '▼';
+        header.style.marginBottom = rulesSectionExpanded ? '8px' : '0';
+    };
+
+    header.addEventListener('click', () => {
+        rulesSectionExpanded = !rulesSectionExpanded;
+        sync();
+    });
+
+    section.appendChild(header);
     section.appendChild(description);
+    sync();
     return section;
 }
 
@@ -10762,27 +11039,34 @@ let currentSelectedPreset = '自定义';
 
 function createAdultContentControl() {
     const control = DOM.div(`display: inline-flex; align-items: center; gap: 8px; user-select: none;`);
-    const label = DOM.div(`color: ${randomSettings.includeNSFW ? ZT.primaryLight : ZT.textDim}; font-size: ${ZF.label}; font-weight: 600; cursor: pointer;`);
-    label.textContent = $t('adultContentFilter');
+    const label = DOM.div(`display: inline-flex; align-items: center; gap: 6px; color: ${ZT.primaryLight}; font-size: ${ZF.label}; font-weight: 600; cursor: pointer;`);
+    const labelIcon = DOM.span(`display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex: none; color: ${ZT.error};`);
+    labelIcon.innerHTML = ADULT_CONTENT_ICON_SVG;
+    const labelText = document.createElement('span');
+    labelText.textContent = $t('adultContentFilter');
+    label.append(labelIcon, labelText);
     const switchLabel = document.createElement('label');
-    switchLabel.style.cssText = `position: relative; display: inline-block; width: 36px; height: 20px; cursor: pointer; flex: none;`;
+    switchLabel.style.cssText = `position: relative; display: inline-block; width: 22px; height: 12px; cursor: pointer; flex: none;`;
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.checked = randomSettings.includeNSFW === true && adultContentEnabled;
     input.classList.add('zhiai-nsfw-toggle');
     input.style.cssText = `opacity: 0; width: 0; height: 0;`;
     const slider = DOM.div(`position: absolute; inset: 0; border-radius: 999px; background: ${input.checked ? ZT.primary : ZS.action.neutral}; transition: background ${ZM.fast} ${ZM.easing};`);
-    const dot = DOM.div(`position: absolute; top: 3px; left: ${input.checked ? '19px' : '3px'}; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left ${ZM.fast} ${ZM.easing};`);
+    const dot = DOM.div(`position: absolute; top: 2px; left: ${input.checked ? '12px' : '2px'}; width: 8px; height: 8px; border-radius: 50%; background: #fff; transition: left ${ZM.fast} ${ZM.easing};`);
     slider.appendChild(dot);
     switchLabel.append(input, slider);
 
     const applyState = () => {
         randomSettings.includeNSFW = input.checked === true;
+        if (!input.checked && randomSettings.randomSource === INSPIRATION_ADULT_SOURCE) {
+            randomSettings.randomSource = RANDOM_SOURCE_INSPIRATION;
+        }
         slider.style.background = input.checked ? ZT.primary : ZS.action.neutral;
-        dot.style.left = input.checked ? '19px' : '3px';
-        label.style.color = input.checked ? ZT.primaryLight : ZT.textDim;
+        dot.style.left = input.checked ? '12px' : '2px';
         updateAdultSettingsState();
         saveRandomSettings();
+        if (randomSourceDropdownRefresh) randomSourceDropdownRefresh();
     };
 
     input.addEventListener('change', () => {
@@ -10802,8 +11086,162 @@ function createAdultContentControl() {
     return control;
 }
 
+function randomSourceDisplayLabel(source) {
+    if (source === RANDOM_SOURCE_EXTRACTOR) return $t('randomSourceExtractor');
+    if (source === RANDOM_SOURCE_INSPIRATION) return $t('randomSourceAllSubgroups');
+    if (isInspirationSubgroupSource(source)) {
+        return `${$t('randomSourceInspiration')} · ${$tc(source.slice(INSPIRATION_SOURCE_PREFIX.length))}`;
+    }
+    return $t('randomSourceRegular');
+}
+
+function createRandomSourceDropdown() {
+    const wrapper = DOM.div(`position: relative; width: 100%;`);
+
+    const trigger = DOM.div(`display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 30px; padding: 0 10px; box-sizing: border-box; border: 1px solid ${ZT.border}; border-radius: ${ZR.sm}; background: ${ZT.glassSunken}; color: ${ZT.text}; font-size: ${ZF.label}; font-weight: 500; cursor: pointer; user-select: none; transition: border-color ${ZM.fast} ${ZM.easing}, background ${ZM.fast} ${ZM.easing};`);
+    trigger.classList.add('random-source-dropdown-trigger');
+
+    const triggerText = DOM.span(`flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`);
+    const arrow = DOM.span(`display: inline-flex; align-items: center; justify-content: center; flex: none; color: ${ZT.textDim}; transition: transform ${ZM.fast} ${ZM.easing};`);
+    arrow.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+    trigger.append(triggerText, arrow);
+
+    const panel = DOM.div(`position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: ${ZT.glassDeep}; border: 1px solid ${ZT.borderHi}; border-radius: ${ZR.md}; box-shadow: ${ZS.shadow.panel}; backdrop-filter: ${ZS.blur.control}; z-index: 10000; max-height: 264px; overflow-y: auto; display: none; padding: 4px;`);
+    panel.style.scrollbarWidth = 'thin';
+    panel.style.scrollbarColor = `${ZT.scrollThumb} transparent`;
+
+    let isOpen = false;
+
+    const isAdultSourceBlocked = () => randomSettings.includeNSFW !== true;
+
+    const buildEntries = () => {
+        const entries = [
+            { value: RANDOM_SOURCE_REGULAR, label: $t('randomSourceRegular') },
+            { value: RANDOM_SOURCE_INSPIRATION, label: $t('randomSourceAllSubgroups') }
+        ];
+        getRandomSourceGroups().forEach((group) => {
+            const blocked = group === '涩境' && isAdultSourceBlocked();
+            entries.push({
+                value: `${INSPIRATION_SOURCE_PREFIX}${group}`,
+                label: blocked
+                    ? `${$tc(group)} · ${$t('randomSourceAdultLocked')}`
+                    : $tc(group),
+                child: true,
+                disabled: blocked
+            });
+        });
+        entries.push({ value: RANDOM_SOURCE_EXTRACTOR, label: $t('randomSourceExtractor') });
+        return entries;
+    };
+
+    const renderTrigger = () => {
+        triggerText.textContent = randomSourceDisplayLabel(normalizeRandomSource(randomSettings));
+    };
+
+    const renderOptions = () => {
+        panel.innerHTML = '';
+        const current = normalizeRandomSource(randomSettings);
+        buildEntries().forEach((entry) => {
+            const active = entry.value === current;
+            const item = DOM.div(`display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 9px; box-sizing: border-box; border-radius: ${ZR.sm}; border-left: 2px solid ${active ? ZT.primary : 'transparent'}; background: ${active ? ZT.glassSoft : 'transparent'}; color: ${entry.disabled ? ZT.textFaint : (active ? ZT.primaryLight : ZT.textLabel)}; font-size: ${ZF.micro}; font-weight: ${active ? '600' : '500'}; cursor: ${entry.disabled ? 'not-allowed' : 'pointer'}; opacity: ${entry.disabled ? '0.55' : '1'};${entry.child ? ' padding-left: 26px;' : ''}`);
+            if (entry.child) {
+                item.appendChild(DOM.span(`width: 4px; height: 4px; border-radius: 50%; flex: none; background: ${entry.disabled ? ZT.textFaint : (active ? ZT.primaryLight : ZT.textDim)};`));
+            }
+            const label = DOM.span(`flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`);
+            label.textContent = entry.label;
+            item.appendChild(label);
+
+            if (!entry.disabled) {
+                item.addEventListener('mouseenter', () => {
+                    if (!active) item.style.background = ZT.glassHover;
+                });
+                item.addEventListener('mouseleave', () => {
+                    if (!active) item.style.background = 'transparent';
+                });
+                item.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    randomSettings.randomSource = entry.value;
+                    delete randomSettings.randomSources;
+                    saveRandomSettings();
+                    renderTrigger();
+                    closePanel();
+                });
+            }
+            panel.appendChild(item);
+        });
+    };
+
+    const openPanel = () => {
+        if (isOpen) return;
+        isOpen = true;
+        renderOptions();
+        panel.style.display = 'block';
+        arrow.style.transform = 'rotate(180deg)';
+        trigger.style.borderColor = ZT.primary;
+        trigger.style.background = ZT.glassSoft;
+    };
+
+    const closePanel = () => {
+        if (!isOpen) return;
+        isOpen = false;
+        panel.style.display = 'none';
+        arrow.style.transform = '';
+        trigger.style.borderColor = ZT.border;
+        trigger.style.background = ZT.glassSunken;
+    };
+
+    trigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (isOpen) closePanel();
+        else openPanel();
+    });
+    trigger.addEventListener('mouseenter', () => {
+        if (!isOpen) trigger.style.borderColor = ZT.borderHi;
+    });
+    trigger.addEventListener('mouseleave', () => {
+        if (!isOpen) trigger.style.borderColor = ZT.border;
+    });
+    document.addEventListener('click', (event) => {
+        if (!wrapper.contains(event.target)) closePanel();
+    });
+
+    wrapper.appendChild(trigger);
+    wrapper.appendChild(panel);
+
+    randomSourceDropdownRefresh = () => {
+        if (!wrapper.isConnected) return;
+        renderTrigger();
+        if (isOpen) renderOptions();
+    };
+
+    renderTrigger();
+    return wrapper;
+}
+
+function createRandomSourcesSection() {
+    const section = createSection();
+    section.classList.add('random-sources-section');
+
+    const title = createTitle($t('randomSourcesTitle'));
+    title.style.display = 'flex';
+    title.style.alignItems = 'center';
+    title.style.gap = '6px';
+    title.prepend(createTitleIconSvg('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h4"/><path d="M16 12h4"/><circle cx="12" cy="12" r="3"/><path d="M12 4v4"/><path d="M12 16v4"/></svg>'));
+    section.appendChild(title);
+
+    normalizeRandomSource(randomSettings);
+    section.appendChild(createRandomSourceDropdown());
+
+    const hint = DOM.div(`color: ${ZT.textFaint}; font-size: ${ZF.micro}; line-height: 1.6; margin: 8px 0 0; white-space: pre-line;`);
+    hint.textContent = $t('randomSourcesHint');
+    section.appendChild(hint);
+
+    return section;
+}
+
 const TARGET_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>';
 const PRESET_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>';
+const ADULT_CONTENT_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
 
 function createPresetsSection() {
     const section = createSection();
@@ -10814,7 +11252,7 @@ function createPresetsSection() {
     title.style.gap = '6px';
     title.prepend(createTitleIconSvg(PRESET_ICON_SVG));
     const header = DOM.div(`display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px;`);
-    header.append(title, createAdultContentControl());
+    header.append(title);
     section.appendChild(header);
 
     const presetsContainer = DOM.div(`display: grid; grid-template-columns: repeat(auto-fill, minmax(${PRESET_CARD_MIN_WIDTH}px, 1fr)); gap: ${PRESET_GRID_GAP}px; align-items: start;`);
@@ -10826,7 +11264,7 @@ function createPresetsSection() {
         presetCard.dataset.presetName = presetName;
         const isSelected = currentSelectedPreset === presetName;
         
-        presetCard.style.cssText = `background: linear-gradient(135deg, rgba(30,41,59,0.9) 0%, rgba(15,23,42,0.95) 100%); border: 2px solid ${isSelected ? PRESET_FRAME_COLOR : PRESET_FRAME_SOFT}; border-radius: 8px; padding: 8px 10px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden; min-width: 0; height: 92px; display: flex; flex-direction: column; cursor: pointer; ${isSelected ? `box-shadow: 0 0 16px ${PRESET_FRAME_GLOW}, inset 0 0 20px ${PRESET_FRAME_INSET};` : ''}
+        presetCard.style.cssText = `background: linear-gradient(135deg, rgba(30,41,59,0.9) 0%, rgba(15,23,42,0.95) 100%); border: 2px solid ${isSelected ? PRESET_FRAME_COLOR : PRESET_FRAME_SOFT}; border-radius: 8px; padding: 8px 10px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden; min-width: 0; display: flex; flex-direction: column; cursor: pointer; ${isSelected ? `box-shadow: 0 0 16px ${PRESET_FRAME_GLOW}, inset 0 0 20px ${PRESET_FRAME_INSET};` : ''}
         `;
 
         const header = document.createElement('div');
@@ -10844,7 +11282,7 @@ function createPresetsSection() {
         header.appendChild(name);
 
         const description = document.createElement('div');
-        description.style.cssText = `color: #94a3b8; font-size: 11px; line-height: 1.3; flex: 1; overflow: visible;`;
+        description.style.cssText = `color: #94a3b8; font-size: 11px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; word-break: break-word;`;
         description.textContent = $t(preset.descriptionKey);
 
         presetCard.appendChild(header);
@@ -10894,9 +11332,12 @@ function applyPreset(presetName) {
     
     const keepIncludeNSFW = randomSettings.includeNSFW === true;
     const keepAdultCategories = JSON.parse(JSON.stringify(randomSettings.adultCategories || {}));
+    const keepRandomSource = randomSettings.randomSource;
     randomSettings = JSON.parse(JSON.stringify(preset.settings));
     randomSettings.includeNSFW = keepIncludeNSFW;
     normalizeAdultCategories(randomSettings, keepAdultCategories);
+    randomSettings.randomSource = keepRandomSource;
+    normalizeRandomSource(randomSettings);
     randomSettings.limitMode = 'fill';
     normalizeLimitMode(randomSettings);
 
@@ -11190,6 +11631,20 @@ function ensureTargetSliderStyles() {
     document.head.appendChild(style);
 }
 
+function ensureLimitSegStyles() {
+    if (document.getElementById('zh-limit-seg-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'zh-limit-seg-styles';
+    style.textContent = `
+.zh-limit-seg { display: inline-flex; align-items: center; align-self: flex-start; gap: 2px; padding: 3px; border: 1px solid rgba(96, 165, 250, 0.22); border-radius: 999px; background: rgba(2, 6, 23, 0.55); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.42); }
+.zh-limit-seg button { padding: 4px 14px; border: 0; border-radius: 999px; background: transparent; color: ${ZT.textDim}; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 600; line-height: 16px; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; }
+.zh-limit-seg button:hover { color: ${ZT.textBright}; background: rgba(255, 255, 255, 0.05); }
+.zh-limit-seg button.is-active { color: #FFFFFF; background: ${ZT.primary}; box-shadow: 0 1px 2px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+.zh-limit-seg button.is-active:hover { color: #FFFFFF; background: ${ZT.primary}; }
+`;
+    document.head.appendChild(style);
+}
+
 function createTargetSlider() {
     const slider = document.createElement('input');
     slider.type = 'range';
@@ -11205,19 +11660,24 @@ function createTargetNumberInput() {
 
 function createGlobalSection() {
     ensureTargetSliderStyles();
+    ensureLimitSegStyles();
 
     const section = createSection('section', 'global-section');
+    const header = DOM.div(`display: flex; align-items: center; gap: 12px; margin-bottom: 10px;`);
     const targetTitle = createTitle($t('targetSectionTitle'));
+    targetTitle.style.margin = '0';
     targetTitle.style.display = 'flex';
     targetTitle.style.alignItems = 'center';
     targetTitle.style.gap = '6px';
     targetTitle.prepend(createTitleIconSvg(TARGET_ICON_SVG));
-    section.appendChild(targetTitle);
+    header.append(targetTitle);
+    section.appendChild(header);
 
     normalizeLimitMode(randomSettings);
 
     // 三态模式切换
-    const chipsRow = DOM.div(`display: flex; gap: 8px; flex-wrap: wrap;`);
+    const segTrack = DOM.div('');
+    segTrack.classList.add('zh-limit-seg');
     const chipSpecs = [
         { mode: 'none', labelKey: 'modeNone' },
         { mode: 'fill', labelKey: 'modeFill' },
@@ -11228,7 +11688,6 @@ function createGlobalSection() {
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.textContent = $t(spec.labelKey);
-        chip.style.cssText = `padding: 5px 14px; border-radius: 999px; font-family: ${ZS.font}; font-size: ${ZF.label}; font-weight: 600; cursor: pointer; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, color ${ZM.fast} ${ZM.easing};`;
         chip.addEventListener('click', () => {
             randomSettings.limitMode = spec.mode;
             renderMode();
@@ -11236,16 +11695,19 @@ function createGlobalSection() {
             saveRandomSettings();
         });
         chips.set(spec.mode, chip);
-        chipsRow.appendChild(chip);
+        segTrack.appendChild(chip);
     });
 
     const preview = document.createElement('div');
-    preview.style.cssText = `color: ${ZT.primaryLight}; font-size: ${ZF.label}; font-weight: 600; white-space: nowrap; margin-bottom: 8px; padding-top: 8px; border-top: 1px solid ${ZT.border};`;
+    preview.style.cssText = `color: ${ZT.primaryLight}; font-size: ${ZF.label}; font-weight: 600; white-space: nowrap;`;
+    const rangeEffect = DOM.div(`color: ${ZT.textFaint}; font-size: ${ZF.micro}; line-height: ${ZF.lhTight}; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis;`);
+    rangeEffect.textContent = $t('targetRangeEffect');
+    const rangeFoot = DOM.div(`display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; margin-top: auto;`);
+    rangeFoot.append(rangeEffect, preview);
 
-    const controlRow = DOM.div(`display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;`);
-    controlRow.append(chipsRow);
+    const controlRow = DOM.div(`display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; gap: 12px; min-width: 0;`);
 
-    const sliderWrap = DOM.div(`position: relative; flex: 1 1 auto; min-width: 120px; max-width: 220px; height: 24px;`);
+    const sliderWrap = DOM.div(`position: relative; flex: 1 1 80px; min-width: 60px; height: 24px;`);
     sliderWrap.classList.add('zh-target-range');
     const track = DOM.div(`position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); height: 6px; border-radius: 999px; background: ${ZT.glassHover}; pointer-events: none;`);
     const fill = DOM.div(`position: absolute; top: 50%; transform: translateY(-50%); height: 6px; border-radius: 999px; background: ${ZT.primary}; pointer-events: none;`);
@@ -11267,10 +11729,10 @@ function createGlobalSection() {
     const maxGroup = DOM.div(`display: flex; align-items: center; gap: 6px; flex: none;`);
     maxGroup.append(maxField.wrap, maxLabel);
 
-    const rangeRow = DOM.div(`display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-bottom: 6px;`);
+    const rangeRow = DOM.div(`display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0;`);
     rangeRow.append(minGroup, sliderWrap, maxGroup);
 
-    const hint = DOM.div(`color: ${ZT.textFaint}; font-size: ${ZF.micro}; line-height: ${ZF.lhTight}; margin-bottom: 6px;`);
+    const hint = DOM.div(`color: ${ZT.textFaint}; font-size: ${ZF.micro}; line-height: ${ZF.lhTight}; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: auto;`);
 
     const updateUI = () => {
         const { min, max } = randomSettings.totalTagsRange;
@@ -11286,14 +11748,11 @@ function createGlobalSection() {
 
     const renderMode = () => {
         chips.forEach((chip, mode) => {
-            const active = mode === randomSettings.limitMode;
-            chip.style.border = `1px solid ${active ? ZT.primary : ZT.border}`;
-            chip.style.background = active ? ZT.chip : 'transparent';
-            chip.style.color = active ? ZT.chipInk : ZT.textDim;
+            chip.classList.toggle('is-active', mode === randomSettings.limitMode);
         });
         const disabled = randomSettings.limitMode === 'none';
-        preview.style.display = disabled ? 'none' : '';
         rangeRow.style.opacity = disabled ? '0.4' : '1';
+        rangeFoot.style.opacity = disabled ? '0.4' : '1';
         rangeRow.style.pointerEvents = disabled ? 'none' : 'auto';
         minSlider.disabled = disabled;
         maxSlider.disabled = disabled;
@@ -11327,10 +11786,23 @@ function createGlobalSection() {
         setRange(randomSettings.totalTagsRange.min, Number(maxInput.value), true);
     });
 
+    const modeCol = DOM.div(`display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1;`);
+    modeCol.append(segTrack, hint);
+    const rangeCol = DOM.div(`display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1;`);
+    rangeCol.append(rangeRow, rangeFoot);
+    const adultCol = DOM.div(`display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1;`);
+    const adultHint = DOM.div(`color: ${ZT.textFaint}; font-size: ${ZF.micro}; line-height: ${ZF.lhTight}; max-width: 300px; white-space: pre-line; margin-top: auto;`);
+    adultHint.textContent = $t('adultContentHint');
+    adultCol.append(createAdultContentControl(), adultHint);
+
+    const wrapParam = (el) => {
+        const box = DOM.div(`display: flex; flex-direction: column; border: 1px solid ${ZT.border}; border-radius: ${ZR.md}; background: ${ZT.glassSunken}; padding: 12px; min-width: 0; box-sizing: border-box;`);
+        box.appendChild(el);
+        return box;
+    };
+    controlRow.append(wrapParam(modeCol), wrapParam(rangeCol), wrapParam(adultCol));
+
     section.appendChild(controlRow);
-    section.appendChild(hint);
-    section.appendChild(preview);
-    section.appendChild(rangeRow);
 
     updateUI();
     renderMode();
