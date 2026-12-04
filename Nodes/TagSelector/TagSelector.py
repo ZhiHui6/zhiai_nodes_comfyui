@@ -6,7 +6,7 @@ import threading
 import requests
 import base64
 import random
-from typing import Dict, Any, Optional, List, Set
+from typing import Dict, Any, List
 from aiohttp import web
 from server import PromptServer
 import urllib.parse
@@ -203,30 +203,41 @@ class TagSelector:
                 random_settings = {}
             include_nsfw = random_settings.get("includeNSFW") is True
 
+            inspiration_data = tags_data.get("灵感发现") or {}
+            if group and group not in inspiration_data:
+                print(
+                    f"[Zhiai] Inspiration Sets: unknown group '{group}', falling back to all groups"
+                )
+                group = None
+
             if group:
                 groups = [group]
             else:
-                groups = list((tags_data.get("灵感发现") or {}).keys())
+                groups = list(inspiration_data.keys())
 
-            values = []
+            candidates = []
             for name in groups:
                 if name == "涩境" and not include_nsfw:
                     continue
-                values.extend(
+                values = [
                     value
                     for value in self._get_tags_from_category_path(
                         tags_data, f"灵感发现.{name}"
                     )
                     if value
-                )
+                ]
+                values = list(dict.fromkeys(values))
+                if values:
+                    candidates.append((name, values))
 
-            if not values:
+            if not candidates:
                 print("[Zhiai] Inspiration Sets: No available inspiration prompts")
                 return ""
 
-            result = random.choice(list(dict.fromkeys(values)))
+            picked_group, picked_values = random.choice(candidates)
+            result = random.choice(picked_values)
             print(
-                f"[Zhiai] Inspiration Sets: groups={groups}, picked length={len(result)}"
+                f"[Zhiai] Inspiration Sets: picked group={picked_group}, length={len(result)}"
             )
             return result
 
@@ -378,8 +389,6 @@ class TagSelector:
             return None
 
         limit_mode = settings.get("limitMode")
-        if not limit_mode:
-            limit_mode = "none" if settings.get("limitTotalTags") is False else "fill"
         if limit_mode not in ("none", "fill", "exact"):
             limit_mode = "fill"
         settings["limitMode"] = limit_mode
@@ -397,9 +406,7 @@ class TagSelector:
         if target_min > target_max:
             target_min, target_max = target_max, target_min
         settings["totalTagsRange"] = {"min": target_min, "max": target_max}
-        settings.pop("limitTotalTags", None)
         settings["randomSource"] = cls._normalize_random_source(settings)
-        settings.pop("randomSources", None)
         return settings
 
     @staticmethod
@@ -419,49 +426,7 @@ class TagSelector:
             if raw_source == "inspiration.涩境" and settings.get("includeNSFW") is not True:
                 return "inspiration"
             return raw_source
-
-        legacy = settings.get("randomSources")
-        if not isinstance(legacy, dict):
-            return "regular"
-
-        enabled = []
-        for key, setting in legacy.items():
-            if not isinstance(setting, dict) or not setting.get("enabled"):
-                continue
-            try:
-                weight = float(setting.get("weight") or 0)
-            except (TypeError, ValueError):
-                weight = 0
-            if weight <= 0:
-                continue
-            if key in ("regular", "extractor", "inspiration") or key.startswith(
-                "inspiration."
-            ):
-                enabled.append((key, weight))
-
-        if not enabled:
-            return "regular"
-
-        # 旧配置同时启用多个灵感子分组时，视为选择了“全部子分组”
-        inspiration_groups = {
-            key for key, _ in enabled if key.startswith("inspiration.")
-        }
-        if len(inspiration_groups) > 1:
-            inspiration_weight = max(
-                weight
-                for key, weight in enabled
-                if key == "inspiration" or key.startswith("inspiration.")
-            )
-            enabled = [
-                (key, weight)
-                for key, weight in enabled
-                if not key.startswith("inspiration.")
-            ]
-            enabled.append(("inspiration", inspiration_weight))
-
-        priority = {"regular": 0, "inspiration": 1, "extractor": 3}
-        enabled.sort(key=lambda item: (-item[1], priority.get(item[0], 2)))
-        return enabled[0][0]
+        return "regular"
 
     @staticmethod
     def _iter_random_category_entries(random_settings):
@@ -765,9 +730,18 @@ class TagSelector:
 
     @classmethod
     def get_preview_image_path(cls, tag_name):
-        user_images_dir = os.path.join(os.path.dirname(__file__), "user_images")
-        filename = f"{tag_name}_Preview.webp"
-        return os.path.join(user_images_dir, filename)
+        name = str(tag_name or "")
+        if not name or "/" in name or "\\" in name or ".." in name:
+            raise ValueError("invalid tag name")
+        user_images_dir = os.path.realpath(
+            os.path.join(os.path.dirname(__file__), "user_images")
+        )
+        path = os.path.realpath(
+            os.path.join(user_images_dir, f"{name}_Preview.webp")
+        )
+        if os.path.commonpath([user_images_dir, path]) != user_images_dir:
+            raise ValueError("invalid tag name")
+        return path
 
     @classmethod
     def save_preview_image(cls, tag_name, image_data):
@@ -1042,6 +1016,8 @@ async def get_user_tag_preview(request):
             return web.FileResponse(image_path)
         else:
             return web.json_response({"error": "预览图不存在"}, status=404)
+    except ValueError:
+        return web.json_response({"error": "非法标签名"}, status=400)
     except Exception as e:
         return web.json_response({"error": str(e)}, status=500)
 
@@ -1219,35 +1195,44 @@ async def restore_user_tags(request):
 
         zip_buffer = io.BytesIO(backup_file.file.read())
 
-        with zipfile.ZipFile(zip_buffer, "r") as zip_file:
-            user_tags_path = os.path.join(os.path.dirname(__file__), "user_tags.json")
-            user_categories_path = os.path.join(os.path.dirname(__file__), "user_tag_categories.json")
-            user_images_dir = os.path.join(os.path.dirname(__file__), "user_images")
+        max_restore_bytes = 200 * 1024 * 1024
+        restored_bytes = 0
 
-            if "user_tags.json" in zip_file.namelist():
+        with zipfile.ZipFile(zip_buffer, "r") as zip_file:
+            base_dir = os.path.realpath(os.path.dirname(__file__))
+            user_tags_path = os.path.join(base_dir, "user_tags.json")
+            user_categories_path = os.path.join(base_dir, "user_tag_categories.json")
+            user_images_dir = os.path.realpath(os.path.join(base_dir, "user_images"))
+            names = zip_file.namelist()
+
+            if "user_tags.json" in names:
                 with zip_file.open("user_tags.json") as source_file:
                     content = source_file.read()
                     with open(user_tags_path, "wb") as dest_file:
                         dest_file.write(content)
 
-            if "user_tag_categories.json" in zip_file.namelist():
+            if "user_tag_categories.json" in names:
                 with zip_file.open("user_tag_categories.json") as source_file:
                     content = source_file.read()
                     with open(user_categories_path, "wb") as dest_file:
                         dest_file.write(content)
 
             for file_info in zip_file.infolist():
-                if (
-                    file_info.filename.startswith("user_images/")
-                    and not file_info.is_dir()
-                ):
-                    dest_path = os.path.join(
-                        os.path.dirname(__file__), file_info.filename
-                    )
-                    os.makedirs(os.path.dirname(dest_path), exist_ok=True)
-                    with zip_file.open(file_info) as source_file:
-                        with open(dest_path, "wb") as dest_file:
-                            dest_file.write(source_file.read())
+                name = file_info.filename.replace("\\", "/")
+                if file_info.is_dir() or not name.startswith("user_images/"):
+                    continue
+                if ".." in name.split("/"):
+                    continue
+                dest_path = os.path.realpath(os.path.join(base_dir, name))
+                if os.path.commonpath([user_images_dir, dest_path]) != user_images_dir:
+                    continue
+                restored_bytes += max(0, int(file_info.file_size or 0))
+                if restored_bytes > max_restore_bytes:
+                    return web.json_response({"error": "备份文件过大"}, status=400)
+                os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+                with zip_file.open(file_info) as source_file:
+                    with open(dest_path, "wb") as dest_file:
+                        dest_file.write(source_file.read())
 
         return web.json_response({"success": True, "message": "恢复成功"})
     except Exception as e:

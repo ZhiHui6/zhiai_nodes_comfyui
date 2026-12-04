@@ -235,7 +235,7 @@
 - <b>auto_random：</b>自动随机开关（关闭时直接输出 tag_edit）
   - <b>开启：</b>在「随机标签」设置界面的「随机源选择」下拉菜单中选择本次使用的来源
   - <b>常规标签随机：</b>使用分类权重设置生成标签
-  - <b>灵感发现：</b>可选择全部子分组，也可指定智爱、KOOK、大呲花、涩境、纯境中的单个子分组抽取完整提示词
+  - <b>灵感发现：</b>可选择全部子分组，也可指定智爱、KOOK、大呲花、纯境、涩境中的单个子分组抽取完整提示词
   - <b>角色提取器：</b>调用角色提取器获取提示词
 - <b>expand_mode：</b>扩写模式选择（Disabled/Tag Style/Natural Language/Structured JSON）
 - <b>output_language：</b>扩写结果语言（Chinese/English）

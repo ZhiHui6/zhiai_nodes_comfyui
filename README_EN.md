@@ -226,7 +226,8 @@ A new generation of intelligent tag management system, integrating massive prese
 - <b>Custom Tag Management:</b> Supports adding, editing, and deleting personal exclusive tags to create personalized tag libraries
 - <b>Intelligent Search and Location:</b> Supports keyword search to quickly find target tags
 - <b>Real-time Selection Statistics:</b> Dynamically displays the count and detailed list of selected tags
-- <b>Random Tag Generation:</b> Intelligent random tag generation function, supporting automatic generation of diverse tag combinations based on category weights and quantity configuration; also supports drawing a full prompt from enabled Inspiration sources
+- <b>Random Tag Generation:</b> Intelligent random tag generation based on category weights and quantity configuration
+- <b>Random Source Selection:</b> The node's <code>auto_random</code> switch follows the source chosen in the random settings dialog — regular tags, all or a single Inspiration group (ZhiAi / KOOK / Da Ci Hua / Pure Realm / Sensual Realm), or the character extractor
 - <b>Built-in AI Expansion</b>: One-click intelligent expansion function, supporting both tag-style and natural language-style expansion modes
 
 <br>

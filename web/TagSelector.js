@@ -131,7 +131,7 @@ function applyCategoryItemStyle(item) {
 }
 
 function applyFooterButtonStyle(button, background, hoverBackground) {
-    button.style.cssText = `background: ${background}; border: 1px solid ${background}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
+    button.style.cssText = `background: ${background}; border: 1px solid ${background}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing};`;
     button.onmouseenter = () => {
         button.style.background = hoverBackground;
         button.style.borderColor = hoverBackground;
@@ -895,9 +895,6 @@ function applyInputBtnVisibility() {
     app.graph?.setDirtyCanvas?.(true, true);
 }
 
-// 旧版 random_logic 下拉值，仅用于旧工作流 widgets_values 迁移
-const LEGACY_RANDOM_LOGIC_VALUES = new Set(["Disabled", "Random Tags", "Character Extractor", "Inspiration Sets"]);
-
 app.registerExtension({
     name: "zhiai.TagSelector",
     async beforeRegisterNodeDef(nodeType, nodeData, app) {
@@ -1048,52 +1045,6 @@ app.registerExtension({
                     currentHelpLocale = null;
                 }
                 return r;
-            };
-
-            const configure = nodeType.prototype.configure;
-            nodeType.prototype.configure = function (info) {
-                const values = info && Array.isArray(info.widgets_values) ? info.widgets_values : null;
-                if (values && values.length >= 2) {
-                    if (typeof values[0] === "boolean") {
-                        info = { ...info, widgets_values: [values[0], values[1]] };
-                    } else {
-                        const isLegacyLogic = (value) => LEGACY_RANDOM_LOGIC_VALUES.has(String(value));
-                        const isLegacyLayout =
-                            values.length >= 6 &&
-                            isLegacyLogic(values[0]) &&
-                            typeof values[4] === "number";
-
-                        let legacyLogic;
-                        let tagEdit;
-                        if (isLegacyLayout) {
-                            legacyLogic = values[0];
-                            tagEdit = values[5];
-                        } else if (values.length >= 6) {
-                            legacyLogic = values[1];
-                            tagEdit = values[0];
-                        } else if (isLegacyLogic(values[0]) && !isLegacyLogic(values[1])) {
-                            legacyLogic = values[0];
-                            tagEdit = values[1];
-                        } else if (isLegacyLogic(values[1]) && !isLegacyLogic(values[0])) {
-                            legacyLogic = values[1];
-                            tagEdit = values[0];
-                        } else {
-                            legacyLogic = values[0];
-                            tagEdit = values[1];
-                        }
-
-                        const autoRandom = (() => {
-                            if (typeof legacyLogic === "boolean") return legacyLogic;
-                            const normalized = String(legacyLogic).toLowerCase();
-                            return !(normalized === "disabled" || normalized === "false" || normalized === "0");
-                        })();
-                        if (isLegacyLogic(legacyLogic)) {
-                            this._legacyRandomLogic = legacyLogic;
-                        }
-                        info = { ...info, widgets_values: [autoRandom, tagEdit] };
-                    }
-                }
-                return configure ? configure.call(this, info) : undefined;
             };
         }
     },
@@ -2835,17 +2786,12 @@ function clampTargetRange(range) {
     return { min, max };
 }
 
-// 兼容旧的布尔字段 limitTotalTags，统一迁移为三态 limitMode
 function normalizeLimitMode(settings) {
     if (!settings) return 'fill';
-    if (!settings.limitMode) {
-        settings.limitMode = settings.limitTotalTags === false ? 'none' : 'fill';
-    }
     if (!['none', 'fill', 'exact'].includes(settings.limitMode)) {
         settings.limitMode = 'fill';
     }
     settings.totalTagsRange = clampTargetRange(settings.totalTagsRange);
-    delete settings.limitTotalTags;
     return settings.limitMode;
 }
 
@@ -2860,7 +2806,6 @@ function orderInspirationGroups(groups) {
     return [...groups].sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
 }
 
-let randomSourceFromServer = false;
 let randomSourceDropdownRefresh = null;
 
 function isInspirationSubgroupSource(source) {
@@ -2876,90 +2821,20 @@ function isValidRandomSource(source) {
         || isInspirationSubgroupSource(source);
 }
 
-// 将旧版多源权重配置归一化为单一随机源
 function normalizeRandomSource(settings) {
     if (!settings) return RANDOM_SOURCE_REGULAR;
-    if (isValidRandomSource(settings.randomSource)) {
-        if (settings.randomSource === INSPIRATION_ADULT_SOURCE
-            && settings.includeNSFW !== true) {
-            settings.randomSource = RANDOM_SOURCE_INSPIRATION;
-        }
-        delete settings.randomSources;
-        return settings.randomSource;
+    if (!isValidRandomSource(settings.randomSource)) {
+        settings.randomSource = RANDOM_SOURCE_REGULAR;
+    } else if (settings.randomSource === INSPIRATION_ADULT_SOURCE
+        && settings.includeNSFW !== true) {
+        settings.randomSource = RANDOM_SOURCE_INSPIRATION;
     }
-
-    const legacy = settings.randomSources;
-    let source = RANDOM_SOURCE_REGULAR;
-    if (legacy && typeof legacy === 'object') {
-        const enabled = Object.entries(legacy)
-            .filter(([, conf]) => conf
-                && conf.enabled === true
-                && Number(conf.weight) > 0)
-            .map(([key, conf]) => ({ key, weight: Number(conf.weight) || 0 }))
-            .filter((entry) => entry.key === RANDOM_SOURCE_REGULAR
-                || entry.key === RANDOM_SOURCE_INSPIRATION
-                || entry.key === RANDOM_SOURCE_EXTRACTOR
-                || isInspirationSubgroupSource(entry.key));
-
-        if (enabled.length > 0) {
-            let candidates = enabled;
-            const inspirationGroups = new Set(
-                enabled
-                    .map((entry) => entry.key)
-                    .filter(isInspirationSubgroupSource)
-            );
-            // 旧配置同时启用多个子分组时，视为选择了“全部子分组”
-            if (inspirationGroups.size > 1) {
-                const inspirationWeight = Math.max(
-                    ...enabled
-                        .filter((entry) => entry.key === RANDOM_SOURCE_INSPIRATION
-                            || isInspirationSubgroupSource(entry.key))
-                        .map((entry) => entry.weight)
-                );
-                candidates = enabled
-                    .filter((entry) => !isInspirationSubgroupSource(entry.key));
-                candidates.push({
-                    key: RANDOM_SOURCE_INSPIRATION,
-                    weight: inspirationWeight
-                });
-            }
-            const priority = {
-                [RANDOM_SOURCE_REGULAR]: 0,
-                [RANDOM_SOURCE_INSPIRATION]: 1,
-                [RANDOM_SOURCE_EXTRACTOR]: 3
-            };
-            candidates.sort((a, b) => (b.weight - a.weight)
-                || ((priority[a.key] ?? 2) - (priority[b.key] ?? 2)));
-            source = candidates[0].key;
-        }
-    }
-
-    settings.randomSource = source;
-    delete settings.randomSources;
-    return source;
+    return settings.randomSource;
 }
 
 function getRandomSourceGroups() {
     const groups = Object.keys(tagsData?.['灵感发现'] || {});
     return groups.length ? orderInspirationGroups(groups) : [...INSPIRATION_SOURCE_GROUPS];
-}
-
-// 旧 random_logic 模式的一次性随机源迁移（仅在设置文件尚无随机源配置时执行）
-function applyLegacyRandomSourceMigration(node) {
-    if (!node || !node._legacyRandomLogic) return;
-    const legacy = node._legacyRandomLogic;
-    node._legacyRandomLogic = null;
-    if (randomSourceFromServer) return;
-
-    if (legacy === 'Character Extractor') {
-        randomSettings.randomSource = RANDOM_SOURCE_EXTRACTOR;
-    } else if (legacy === 'Inspiration Sets') {
-        randomSettings.randomSource = RANDOM_SOURCE_INSPIRATION;
-    } else {
-        randomSettings.randomSource = RANDOM_SOURCE_REGULAR;
-    }
-    delete randomSettings.randomSources;
-    saveRandomSettings();
 }
 
 async function loadRandomSettings() {
@@ -2968,8 +2843,6 @@ async function loadRandomSettings() {
         if (response.ok) {
             const data = await response.json();
             if (data) {
-                randomSourceFromServer = isValidRandomSource(data.randomSource)
-                    || !!(data.randomSources && typeof data.randomSources === 'object');
                 randomSettings = { ...randomSettings, ...data };
                 normalizeLimitMode(randomSettings);
                 normalizeAdultCategories(randomSettings);
@@ -3208,9 +3081,15 @@ async function generateRandomCombination() {
     }
 
     if (source === RANDOM_SOURCE_INSPIRATION || isInspirationSubgroupSource(source)) {
-        const requestedGroup = isInspirationSubgroupSource(source)
+        let requestedGroup = isInspirationSubgroupSource(source)
             ? source.slice(INSPIRATION_SOURCE_PREFIX.length)
             : null;
+        if (requestedGroup && !getRandomSourceGroups().includes(requestedGroup)) {
+            showToast($t('randomSourceInvalidFallback'), 'info');
+            requestedGroup = null;
+            randomSettings.randomSource = RANDOM_SOURCE_INSPIRATION;
+            saveRandomSettings();
+        }
         if (requestedGroup === '涩境' && randomSettings.includeNSFW !== true) {
             showToast($t('randomSourceAdultLocked'), 'error');
             return;
@@ -4258,7 +4137,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     const characterFetchBtn = document.createElement('button');
     characterFetchBtn.id = 'character-fetch-btn';
     characterFetchBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('characterFetchBtn')}</span>`;
-    characterFetchBtn.style.cssText = `background: ${ZS.action.primary}; border: 1px solid ${ZS.action.primary}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; display: none;`;
+    characterFetchBtn.style.cssText = `background: ${ZS.action.primary}; border: 1px solid ${ZS.action.primary}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; box-sizing: border-box; align-items: center; justify-content: center; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; display: none;`;
     characterFetchBtn.addEventListener('mouseenter', () => {
         characterFetchBtn.style.background = ZS.action.primaryHover;
         characterFetchBtn.style.borderColor = ZS.action.primaryHover;
@@ -4273,7 +4152,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
     const characterAddBtn = document.createElement('button');
     characterAddBtn.id = 'character-add-btn';
     characterAddBtn.innerHTML = `<span style="font-size: ${ZF.label}; font-weight: 600; display: block;">${$t('characterAddToTags')}</span>`;
-    characterAddBtn.style.cssText = `background: ${ZS.action.success}; border: 1px solid ${ZS.action.success}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; display: none;`;
+    characterAddBtn.style.cssText = `background: ${ZS.action.success}; border: 1px solid ${ZS.action.success}; color: #fff; padding: 0 18px; border-radius: ${ZR.md}; cursor: pointer; font-family: ${ZS.font}; font-weight: 600; line-height: 1; height: 30px; width: auto; white-space: nowrap; font-size: ${ZF.label}; box-sizing: border-box; align-items: center; justify-content: center; transition: background ${ZM.fast} ${ZM.easing}, border-color ${ZM.fast} ${ZM.easing}, box-shadow ${ZM.fast} ${ZM.easing}; display: none;`;
     characterAddBtn.addEventListener('mouseenter', () => {
         if (characterAddBtn.disabled) return;
         characterAddBtn.style.background = ZS.action.successHover;
@@ -4480,7 +4359,7 @@ const title = DOM.el('span', `color: ${ZT.textBright}; font-size: ${ZF.title}; f
                     tagSelectorDialog.characterResultText.style.display = 'block';
                 }
                 if (tagSelectorDialog.characterEmptyState) tagSelectorDialog.characterEmptyState.style.display = 'none';
-                characterAddBtn.style.display = 'block';
+                characterAddBtn.style.display = 'inline-flex';
                 setCharacterAddEnabled(true);
                 
                 if (tagSelectorDialog.characterMessageArea) {
@@ -5082,7 +4961,7 @@ function createSettingsToggle(initialEnabled, onChange) {
     const updateStyle = () => {
         toggle.style.background = enabled ? ZS.action.primary : ZT.glassSunken;
         toggle.style.border = `1px solid ${enabled ? ZS.action.primary : ZT.border}`;
-        toggleText.textContent = enabled ? $t('adultContentEnabled') : $t('adultContentDisabled');
+        toggleText.textContent = enabled ? $t('switchOn') : $t('switchOff');
         toggleText.style.color = enabled ? '#fff' : ZT.textFaint;
     };
 
@@ -5119,7 +4998,7 @@ async function showInspirationSelector(anchorEl, tagEditWidget) {
     }
 
     if (!tagsData) {
-        showToast($t('dataLoadFailed') || '数据加载失败', 'error');
+        showToast($t('dataLoadFailed'), 'error');
         return;
     }
 
@@ -5837,10 +5716,10 @@ async function showCharacterExtractor() {
         tagSelectorDialog.clearBtn.style.display = 'none';
     }
     if (tagSelectorDialog.characterFetchBtn) {
-        tagSelectorDialog.characterFetchBtn.style.display = 'block';
+        tagSelectorDialog.characterFetchBtn.style.display = 'inline-flex';
     }
     if (tagSelectorDialog.characterAddBtn) {
-        tagSelectorDialog.characterAddBtn.style.display = 'block';
+        tagSelectorDialog.characterAddBtn.style.display = 'inline-flex';
         tagSelectorDialog.characterAddBtn.disabled = !tagSelectorDialog.lastFetchedPrompt;
         tagSelectorDialog.characterAddBtn.style.opacity = tagSelectorDialog.lastFetchedPrompt ? '1' : '0.5';
         tagSelectorDialog.characterAddBtn.style.cursor = tagSelectorDialog.lastFetchedPrompt ? 'pointer' : 'not-allowed';
@@ -6574,7 +6453,7 @@ function updateCharacterHistoryList() {
                 tagSelectorDialog.characterEmptyState.style.display = 'none';
             }
             if (tagSelectorDialog.characterAddBtn) {
-                tagSelectorDialog.characterAddBtn.style.display = 'block';
+                tagSelectorDialog.characterAddBtn.style.display = 'inline-flex';
                 tagSelectorDialog.characterAddBtn.disabled = false;
                 tagSelectorDialog.characterAddBtn.style.opacity = '1';
                 tagSelectorDialog.characterAddBtn.style.cursor = 'pointer';
@@ -6614,7 +6493,7 @@ function restoreSelectedTagsOverview() {
             tagSelectorDialog.characterAddBtn.style.display = 'none';
         }
         if (tagSelectorDialog.clearBtn) {
-            tagSelectorDialog.clearBtn.style.display = 'block';
+            tagSelectorDialog.clearBtn.style.display = 'inline-flex';
         }
         if (tagSelectorDialog.tagContent) {
             tagSelectorDialog.tagContent.style.padding = '12px';
@@ -6847,7 +6726,7 @@ function restoreSubCategories(category, savedState) {
 
     if (tagSelectorDialog.restoreBtn) {
         if (categoriesToShowClearButton.includes(category)) {
-            tagSelectorDialog.restoreBtn.style.display = 'block';
+            tagSelectorDialog.restoreBtn.style.display = 'inline-flex';
         } else {
             tagSelectorDialog.restoreBtn.style.display = 'none';
         }
@@ -6978,7 +6857,7 @@ function showSubCategories(category) {
     
     if (tagSelectorDialog.restoreBtn) {
         if (categoriesToShowClearButton.includes(category)) {
-            tagSelectorDialog.restoreBtn.style.display = 'block';
+            tagSelectorDialog.restoreBtn.style.display = 'inline-flex';
         } else {
             tagSelectorDialog.restoreBtn.style.display = 'none';
         }
@@ -7801,7 +7680,7 @@ async function showTags(category, subCategory) {
     
     if (tagSelectorDialog.restoreBtn) {
         if (categoriesToShowClearButton.includes(category) || (category === '自定义' && subCategory === '我的标签')) {
-            tagSelectorDialog.restoreBtn.style.display = 'block';
+            tagSelectorDialog.restoreBtn.style.display = 'inline-flex';
         } else {
             tagSelectorDialog.restoreBtn.style.display = 'none';
         }
@@ -9786,7 +9665,7 @@ function showTagsFromSubSub(category, subCategory, subSubCategory) {
     
     if (tagSelectorDialog.restoreBtn) {
         if (categoriesToShowClearButton.includes(category)) {
-            tagSelectorDialog.restoreBtn.style.display = 'block';
+            tagSelectorDialog.restoreBtn.style.display = 'inline-flex';
         } else {
             tagSelectorDialog.restoreBtn.style.display = 'none';
         }
@@ -9902,7 +9781,7 @@ function showTagsFromSubSubSub(category, subCategory, subSubCategory, subSubSubC
     
     if (tagSelectorDialog.restoreBtn) {
         if (categoriesToShowClearButton.includes(category)) {
-            tagSelectorDialog.restoreBtn.style.display = 'block';
+            tagSelectorDialog.restoreBtn.style.display = 'inline-flex';
         } else {
             tagSelectorDialog.restoreBtn.style.display = 'none';
         }
@@ -10857,7 +10736,6 @@ let currentTagSelectorDialog = null;
 
 async function openRandomGeneratorDialog(tagSelectorDlg) {
     await loadRandomSettings();
-    applyLegacyRandomSourceMigration(currentNode);
     
     currentTagSelectorDialog = tagSelectorDlg;
     hideTagCountInfo();
@@ -10876,13 +10754,13 @@ async function openRandomGeneratorDialog(tagSelectorDlg) {
         tagSelectorDlg.clearButtonContainer.style.display = 'flex';
     }
     if (tagSelectorDlg.quickRandomBtn) {
-        tagSelectorDlg.quickRandomBtn.style.display = 'block';
+        tagSelectorDlg.quickRandomBtn.style.display = 'inline-flex';
     }
     if (tagSelectorDlg.restoreBtn) {
-        tagSelectorDlg.restoreBtn.style.display = 'block';
+        tagSelectorDlg.restoreBtn.style.display = 'inline-flex';
     }
     if (tagSelectorDlg.clearBtn) {
-        tagSelectorDlg.clearBtn.style.display = 'block';
+        tagSelectorDlg.clearBtn.style.display = 'inline-flex';
     }
     
     const tagContent = tagSelectorDlg.tagContent;
@@ -11161,7 +11039,6 @@ function createRandomSourceDropdown() {
                 item.addEventListener('click', (event) => {
                     event.stopPropagation();
                     randomSettings.randomSource = entry.value;
-                    delete randomSettings.randomSources;
                     saveRandomSettings();
                     renderTrigger();
                     closePanel();
