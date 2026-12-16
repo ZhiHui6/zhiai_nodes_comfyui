@@ -3,6 +3,7 @@ import { api } from "../../scripts/api.js";
 import { getLocale } from "./zhiai_i18n.js";
 import { drawNodeSettingsButton, hideTitleTip, titleTipHovered } from "./node_title_icons.js";
 import { PANEL_TOKENS, attachMiddleDragPan, attachWheelForwarding, injectPanelStyles, watchNodeModeVisual } from "./panel_kit.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 const NODE_NAME = "ImagePreviewCompare";
 const MIN_WIDTH = 360;
@@ -1115,6 +1116,15 @@ app.registerExtension({
 	name: "ZhiAI.ImagePreviewCompare",
 	async beforeRegisterNodeDef(nodeType, nodeData) {
 		if (nodeData?.name !== NODE_NAME) return;
+
+		registerTitleActions(NODE_NAME, node => [{
+			id: "settings",
+			draw: drawNodeSettingsButton,
+			active: () => !!(node._zpcState?.settingsOpen || node._zpcState?.settingsHovered),
+			onClick: () => setSettingsOpen(node, !node._zpcState?.settingsOpen),
+			tooltip: t("settingsTip"),
+		}]);
+		ensureTitleActionsObserver();
 
 		const onNodeCreated = nodeType.prototype.onNodeCreated;
 		nodeType.prototype.onNodeCreated = function () {

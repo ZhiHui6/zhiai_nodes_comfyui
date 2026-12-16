@@ -1,6 +1,7 @@
 import { app } from "../../scripts/app.js";
 import { getLocale, zhNodeInfo } from "./zhiai_i18n.js";
 import { drawNodeHelpButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 const HELP_ICON_SIZE = 24;
 const HELP_ICON_MARGIN = 4;
@@ -195,6 +196,38 @@ function closePopup() {
     active.locale = null;
 }
 
+function toggleHelp(node) {
+    if (node._zhaiHelp) {
+        node._zhaiHelp = false;
+        closePopup();
+    } else {
+        node._zhaiHelp = true;
+        bindOutsideClose();
+        openPopup(node);
+        placePopupDom(active.popup, node);
+    }
+    node.setDirtyCanvas?.(true, true);
+}
+
+// Node 2.0（Vue 标题栏）下 onDrawForeground 不执行，弹窗改按节点 DOM 位置定位：
+// 放在节点右侧，越界时退回左侧 / 视口内夹取。
+export function placePopupDom(popup, node) {
+    if (!popup) return;
+    const root = document.querySelector(`.lg-node[data-node-id="${node.id}"]`);
+    if (!root) return;
+    const rect = root.getBoundingClientRect();
+    const w = popup.offsetWidth;
+    const h = popup.offsetHeight;
+    let left = rect.right + POPUP_GAP;
+    if (left + w > window.innerWidth - EDGE_PAD) left = Math.max(EDGE_PAD, rect.left - w - POPUP_GAP);
+    if (left < EDGE_PAD) left = EDGE_PAD;
+    let top = rect.top;
+    if (top + h > window.innerHeight - EDGE_PAD) top = Math.max(EDGE_PAD, window.innerHeight - h - EDGE_PAD);
+    if (top < EDGE_PAD) top = EDGE_PAD;
+    popup.style.left = `${left}px`;
+    popup.style.top = `${top}px`;
+}
+
 function openPopup(node) {
     closePopup();
     active.node = node;
@@ -310,24 +343,16 @@ function patchNodeType(nodeType, nodeData) {
         return result;
     };
 
-    const onMouseDown = nodeType.prototype.onMouseDown;
-    nodeType.prototype.onMouseDown = function (e, localPos) {
-        const result = onMouseDown?.apply(this, arguments);
-        if (hitHelp(this, localPos)) {
-            hideTitleTip();
-            if (this._zhaiHelp) {
-                this._zhaiHelp = false;
-                closePopup();
-            } else {
-                this._zhaiHelp = true;
-                bindOutsideClose();
-                openPopup(this);
+        const onMouseDown = nodeType.prototype.onMouseDown;
+        nodeType.prototype.onMouseDown = function (e, localPos) {
+            const result = onMouseDown?.apply(this, arguments);
+            if (hitHelp(this, localPos)) {
+                hideTitleTip();
+                toggleHelp(this);
+                return true;
             }
-            this.setDirtyCanvas?.(true, true);
-            return true;
-        }
-        return result;
-    };
+            return result;
+        };
 
     const onMouseMove = nodeType.prototype.onMouseMove;
     nodeType.prototype.onMouseMove = function (e, localPos) {
@@ -354,12 +379,20 @@ function patchNodeType(nodeType, nodeData) {
 
     const onRemoved = nodeType.prototype.onRemoved;
     nodeType.prototype.onRemoved = function () {
-        const result = onRemoved?.apply(this, arguments);
+        const result = onRemoved ? onRemoved.apply(this, arguments) : undefined;
         if (active.node === this) closePopup();
         this._zhaiHelp = false;
         this._zhaiHelpHovered = false;
         return result;
     };
+
+    registerTitleActions(nodeData.name, node => [{
+        id: "help",
+        draw: drawNodeHelpButton,
+        active: () => !!node._zhaiHelp || !!node._zhaiHelpHovered,
+        onClick: () => toggleHelp(node),
+        tooltip: t("help"),
+    }]);
 }
 
 app.registerExtension({
@@ -367,5 +400,6 @@ app.registerExtension({
     async beforeRegisterNodeDef(nodeType, nodeData) {
         if (!isPackNode(nodeData)) return;
         patchNodeType(nodeType, nodeData);
+        ensureTitleActionsObserver();
     },
 });

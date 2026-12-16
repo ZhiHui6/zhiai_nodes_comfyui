@@ -1,7 +1,9 @@
 import { app } from "../../scripts/app.js";
 import { applyNode } from "./zhiai_i18n.js";
-import { drawNodeHelpButton, drawNodeSettingsButton, drawNodeTitleChip, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
+import { drawNodeHelpButton, drawNodeSettingsButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
 import { watchNodeModeVisual } from "./panel_kit.js";
+import { placePopupDom } from "./node_help_common.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 import {
     CATEGORY_ALL,
     buildCategoryFilter,
@@ -4733,7 +4735,6 @@ app.registerExtension({
                 ctx.save();
                 ctx.translate(settingsX, y);
                 ctx.scale(iconSize / 32, iconSize / 32);
-                drawNodeTitleChip(ctx, settingsActive);
                 drawNodeSettingsButton(ctx, settingsActive);
                 ctx.restore();
 
@@ -4831,6 +4832,45 @@ app.registerExtension({
                 }
                 return r;
             };
+
+            // ===== Node 2.0 标题栏按钮 =====
+            registerTitleActions("LMStudioNode", node => [
+                {
+                    id: "settings",
+                    draw: drawNodeSettingsButton,
+                    active: () => !!node._lmstudioSettingsOpen || !!node._lmstudioSettingsHovered,
+                    onClick: () => {
+                        hideTitleTip();
+                        document.querySelector(".lms-dropdown")?.remove();
+                        node._lmstudioSettingsOpen = true;
+                        showLMStudioSettings(node);
+                    },
+                    tooltip: getLocale() === "zh" ? "节点设置" : "Node Settings",
+                },
+                {
+                    id: "help",
+                    draw: drawNodeHelpButton,
+                    active: () => !!node._lmstudioHelp || !!node._lmstudioHelpHovered,
+                    onClick: () => {
+                        hideTitleTip();
+                        node._lmstudioHelp = !node._lmstudioHelp;
+                        if (node._lmstudioHelp) {
+                            if (!helpElement) {
+                                currentHelpLocale = getLocale();
+                                helpElement = createLMStudioHelpPopup(getLMStudioHelpHTML());
+                            }
+                            placePopupDom(helpElement, node);
+                        } else {
+                            helpElement?.remove();
+                            helpElement = null;
+                            currentHelpLocale = null;
+                        }
+                        node.setDirtyCanvas?.(true, true);
+                    },
+                    tooltip: getLocale() === "zh" ? "节点帮助" : "Node help",
+                },
+            ]);
+            ensureTitleActionsObserver();
         }
     }
 });

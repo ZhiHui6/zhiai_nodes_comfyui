@@ -1,6 +1,7 @@
 import { app } from "/scripts/app.js";
 import { drawNodeHelpButton, drawNodeSettingsButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
-import { createHelpPopupElement } from "./node_help_common.js";
+import { createHelpPopupElement, placePopupDom } from "./node_help_common.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 import { attachMiddleDragPan, attachWheelForwarding, watchNodeModeVisual } from "./panel_kit.js";
 
 const i18n = {
@@ -3255,5 +3256,38 @@ app.registerExtension({
             return r;
         };
 
+        // ===== Node 2.0 标题栏按钮 =====
+        registerTitleActions("GroupSwitchManager", node => [
+            {
+                id: "settings",
+                draw: drawNodeSettingsButton,
+                active: () => !!node._gmmSettingsOpen || !!node._gmmSettingsHovered,
+                onClick: () => {
+                    hideTitleTip();
+                    node._gmmSettingsOpen = true;
+                    node.showSettingsDialog();
+                },
+                tooltip: getLocale() === "zh" ? "节点设置" : "Node settings",
+            },
+            {
+                id: "help",
+                draw: drawNodeHelpButton,
+                active: () => !!node._gmmHelp || !!node._gmmHelpHovered,
+                onClick: () => {
+                    hideTitleTip();
+                    node._gmmHelp = !node._gmmHelp;
+                    if (node._gmmHelp) {
+                        if (!node._gmmHelpElement) node._gmmHelpElement = createHelpPopupElement(getDescriptionHTML());
+                        placePopupDom(node._gmmHelpElement, node);
+                    } else {
+                        node._gmmHelpElement?.remove();
+                        node._gmmHelpElement = null;
+                    }
+                    node.setDirtyCanvas?.(true, true);
+                },
+                tooltip: getLocale() === "zh" ? "节点帮助" : "Node help",
+            },
+        ]);
+        ensureTitleActionsObserver();
     }
 });

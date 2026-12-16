@@ -33,6 +33,9 @@ _snapshot = {
     "ram_used": 0,
     "ram_total": 0,
     "ram_percent": 0.0,
+    "vmem_used": 0,
+    "vmem_total": 0,
+    "vmem_percent": 0.0,
     "gpus": [],
     "sampled_at": 0.0,
 }
@@ -111,6 +114,7 @@ def _sample_once(prev):
         cpu = perf["cpu"]
 
     memory = psutil.virtual_memory()
+    vmem_used, vmem_total, vmem_percent = _vmem_stats()
     gpus = _gpu_stats()
     if perf and gpus:
         # 使用率对齐任务管理器；显存仍取 NVML（含驱动与 CUDA 上下文，更接近真实可用余量）
@@ -122,6 +126,9 @@ def _sample_once(prev):
         "ram_used": int(memory.used),
         "ram_total": int(memory.total),
         "ram_percent": float(memory.percent),
+        "vmem_used": vmem_used,
+        "vmem_total": vmem_total,
+        "vmem_percent": vmem_percent,
         "gpus": gpus,
         "sampled_at": time.time(),
     }
@@ -326,6 +333,17 @@ def _perf_sample():
         return None
 
 
+def _vmem_stats():
+    try:
+        swap = psutil.swap_memory()
+        used = int(swap.used)
+        total = int(swap.total)
+        percent = round(min(100.0, max(0.0, used / total * 100.0)), 1) if total > 0 else 0.0
+        return used, total, percent
+    except Exception:
+        return 0, 0, 0.0
+
+
 def _cpu_model():
     """CPU 型号名：Windows 读注册表，Linux 读 /proc/cpuinfo，macOS 用 sysctl。"""
     try:
@@ -428,6 +446,7 @@ def _prime():
     try:
         memory = psutil.virtual_memory()
         _perf_sample()  # 建立性能计数器速率基准
+        vmem_used, vmem_total, vmem_percent = _vmem_stats()
         with _lock:
             _snapshot.update({
                 "cpu_name": _cpu_model(),
@@ -435,6 +454,9 @@ def _prime():
                 "ram_used": int(memory.used),
                 "ram_total": int(memory.total),
                 "ram_percent": float(memory.percent),
+                "vmem_used": vmem_used,
+                "vmem_total": vmem_total,
+                "vmem_percent": vmem_percent,
                 "gpus": _gpu_stats(),
                 "sampled_at": time.time(),
             })

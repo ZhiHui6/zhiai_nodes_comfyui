@@ -1,5 +1,7 @@
 import { app } from "/scripts/app.js";
 import { drawNodeTitleChip, NODE_TITLE_GLYPH, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
+import { getLocale } from "./zhiai_i18n.js";
 
 // 提示词组合（PromptCombiner）前端：
 // - 标题栏「✎ 注释」图标（位于帮助"?"图标左侧）：点击打开对话框编辑提示词1/2的注释，
@@ -212,6 +214,19 @@ app.registerExtension({
     name: "Zhi.AI.PromptCombiner",
     async beforeRegisterNodeDef(nodeType, nodeData, app) {
         if (nodeData?.name !== "PromptCombiner") return;
+
+        registerTitleActions(nodeData.name, node => [{
+            id: "comment",
+            draw: (ctx, active) => drawCommentIcon(ctx, active, !!node._zhaiHasComments),
+            active: () => !!node._zhaiCommentHovered,
+            onClick: () => openCommentDialog(node, () => {
+                node.applyPromptComments?.();
+                node.setDirtyCanvas?.(true, true);
+                app.graph.setDirtyCanvas(true, true);
+            }),
+            tooltip: getLocale() === "zh" ? "注释" : "Comments",
+        }]);
+        ensureTitleActionsObserver();
 
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {

@@ -1,6 +1,7 @@
 import { app } from "/scripts/app.js";
 import { drawNodeTitleChip, NODE_TITLE_GLYPH, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
 import { getLocale, zhNodeInfo } from "./zhiai_i18n.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 // 「图像 / 文本 / 潜在空间」切换器的公共前端实现：
 // - 标题栏「⚙ 设置」图标（位于帮助"?"图标左侧）：点击打开对话框编辑各端口的备注，
@@ -418,6 +419,20 @@ export function registerSwitchDualMode(config) {
         name: `Zhi.AI.${nodeClass}.DynamicInputs`,
         async beforeRegisterNodeDef(nodeType, nodeData, app) {
             if (nodeData?.name !== nodeClass) return;
+
+            registerTitleActions(nodeClass, node => [{
+                id: "comment",
+                draw: drawCommentIcon,
+                active: () => !!node._zhaiNoteHovered,
+                onClick: () => openNoteDialog(node, config, portBaseLabel, () => {
+                    node.saveNoteValues?.();
+                    node.applyNoteLabels?.();
+                    node.setDirtyCanvas?.(true, true);
+                    app.graph.setDirtyCanvas(true, true);
+                }),
+                tooltip: getLocale() === "zh" ? "备注" : "Notes",
+            }]);
+            ensureTitleActionsObserver();
 
             const onNodeCreated = nodeType.prototype.onNodeCreated;
             nodeType.prototype.onNodeCreated = function () {

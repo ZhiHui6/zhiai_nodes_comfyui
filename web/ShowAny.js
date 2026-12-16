@@ -1,5 +1,7 @@
 import { app } from "../../../scripts/app.js";
 import { drawNodeHelpButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
+import { placePopupDom } from "./node_help_common.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 const SA_FONT = "'Microsoft YaHei', '微软雅黑', 'PingFang SC', 'Hiragino Sans GB', sans-serif";
 const SA_TYPE = {
@@ -1019,6 +1021,34 @@ app.registerExtension({
                 }
                 return r;
             };
+
+            // ===== Node 2.0 标题栏按钮 =====
+            registerTitleActions("ShowAny", node => [{
+                id: "help",
+                draw: drawNodeHelpButton,
+                active: () => !!node._showAnyHelp || !!node._showAnyHelpHovered,
+                onClick: () => {
+                    hideTitleTip();
+                    node._showAnyHelp = !node._showAnyHelp;
+                    if (node._showAnyHelp) {
+                        if (!helpElement) {
+                            currentHelpLocale = getLocale();
+                            helpElement = createHelpPopup(getDescriptionHTML(), () => {
+                                node._showAnyHelp = false;
+                                helpElement = null;
+                            });
+                        }
+                        placePopupDom(helpElement, node);
+                    } else {
+                        helpElement?.remove();
+                        helpElement = null;
+                        currentHelpLocale = null;
+                    }
+                    node.setDirtyCanvas?.(true, true);
+                },
+                tooltip: getLocale() === "zh" ? "节点帮助" : "Node help",
+            }]);
+            ensureTitleActionsObserver();
         }
     }
 });

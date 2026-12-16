@@ -14,6 +14,7 @@ const ICONS = {
 	gpu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="8.5" cy="12" r="2.6"/><path d="M13 10h5M13 14h3"/></svg>',
 	ram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="7" width="18" height="9" rx="1.5"/><path d="M6 16v2M9 16v2M12 16v2M15 16v2M18 16v2"/></svg>',
 	vram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 20.5 8 12 12.5 3.5 8z"/><path d="M3.5 12 12 16.5 20.5 12"/><path d="M3.5 16 12 20.5 20.5 16"/></svg>',
+	vmem: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/><path d="M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/></svg>',
 	temp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/><path d="M12 9v6"/></svg>',
 };
 
@@ -21,24 +22,28 @@ const TEXT = {
 	en: {
 		settingCategory: "Topbar Hardware Monitor",
 		settingName: "Show hardware status in the top bar",
-		settingUnitName: "Show RAM and VRAM as percentage",
+		settingUnitName: "Show RAM, VRAM and VMEM as percentage",
 		settingCompactName: "Compact display",
 		cpu: "CPU",
 		gpu: "GPU",
 		ram: "RAM",
 		vram: "VRAM",
+		vmem: "VMEM",
 		temp: "GPU Temp",
+		vmemTitle: "Virtual memory · pagefile used / allocated",
 	},
 	zh: {
 		settingCategory: "顶栏硬件监测",
 		settingName: "在顶栏显示硬件状态",
-		settingUnitName: "以百分比显示 RAM 和 VRAM",
+		settingUnitName: "以百分比显示 RAM、VRAM 和虚拟内存",
 		settingCompactName: "简化显示",
 		cpu: "CPU",
 		gpu: "GPU",
 		ram: "RAM",
 		vram: "VRAM",
+		vmem: "VMEM",
 		temp: "GPU Temp",
+		vmemTitle: "虚拟内存 · 实际使用 / 分配大小",
 	},
 };
 
@@ -47,6 +52,7 @@ const METRICS = [
 	{ key: "gpu", icon: ICONS.gpu, from: "#7c3aed", to: "#a78bfa" },
 	{ key: "ram", icon: ICONS.ram, from: "#16a34a", to: "#4ade80" },
 	{ key: "vram", icon: ICONS.vram, from: "#0ea5e9", to: "#22d3ee" },
+	{ key: "vmem", icon: ICONS.vmem, from: "#db2777", to: "#f472b6" },
 	{ key: "temp", icon: ICONS.temp, from: "#dc2626", to: "#fb923c" },
 ];
 
@@ -57,8 +63,9 @@ const STYLE = `
 #${ROOT_ID} .zhiai-hw-item{display:grid;align-items:center;gap:3px;height:12px;min-width:0;color:#94a3b8;}
 #${ROOT_ID} .zhiai-hw-item[data-metric="cpu"],
 #${ROOT_ID} .zhiai-hw-item[data-metric="gpu"]{grid-template-columns:12px 26px 48px 36px;}
-#${ROOT_ID} .zhiai-hw-item[data-metric="ram"],
+#${ROOT_ID} .zhiai-hw-item[data-metric="ram"]{grid-template-columns:12px 32px 48px 64px;}
 #${ROOT_ID} .zhiai-hw-item[data-metric="vram"]{grid-template-columns:12px 38px 48px 58px;}
+#${ROOT_ID} .zhiai-hw-item[data-metric="vmem"]{grid-template-columns:12px 46px 48px 51px;}
 #${ROOT_ID} .zhiai-hw-item[data-metric="temp"]{grid-template-columns:12px 61px 48px 36px;}
 #${ROOT_ID}.zhiai-hw-percent{grid-template-columns:131px 143px 166px;}
 #${ROOT_ID} .zhiai-hw-icon{display:flex;width:12px;height:12px;flex:0 0 auto;}
@@ -67,23 +74,21 @@ const STYLE = `
 #${ROOT_ID} .zhiai-hw-bar{height:8px;min-width:0;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;}
 #${ROOT_ID} .zhiai-hw-fill{width:0;height:100%;border-radius:inherit;transition:width .35s ease;}
 #${ROOT_ID} .zhiai-hw-value{min-width:0;overflow:hidden;color:#e2e8f0;font-size:12px;font-variant-numeric:tabular-nums;line-height:12px;text-align:left;white-space:nowrap;}
-#${ROOT_ID} .zhiai-hw-brand{display:block;align-self:center;overflow:hidden;padding-left:3px;font-size:9px;line-height:12px;letter-spacing:.06em;text-overflow:ellipsis;text-transform:uppercase;white-space:nowrap;}
-#${ROOT_ID} .zhiai-hw-brand b{font-weight:700;background:linear-gradient(90deg,#38bdf8,#a78bfa 55%,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent;}
-#${ROOT_ID} .zhiai-hw-brand i{font-style:normal;font-weight:500;color:#64748b;}
 #${ROOT_ID} .zhiai-hw-item[data-metric="cpu"] .zhiai-hw-icon{color:#38bdf8;}
 #${ROOT_ID} .zhiai-hw-item[data-metric="gpu"] .zhiai-hw-icon{color:#8b5cf6;}
 #${ROOT_ID} .zhiai-hw-item[data-metric="ram"] .zhiai-hw-icon{color:#10b981;}
 #${ROOT_ID} .zhiai-hw-item[data-metric="vram"] .zhiai-hw-icon{color:#06b6d4;}
+#${ROOT_ID} .zhiai-hw-item[data-metric="vmem"] .zhiai-hw-icon{color:#f472b6;}
 #${ROOT_ID} .zhiai-hw-item[data-metric="temp"] .zhiai-hw-icon{color:#ef4444;}
 #${ROOT_ID}.zhiai-hw-compact{margin-right:0;grid-template-columns:131px 165px;}
 #${ROOT_ID}.zhiai-hw-compact.zhiai-hw-percent{grid-template-columns:131px 143px;}
 #${ROOT_ID}.zhiai-hw-compact .zhiai-hw-item[data-metric="ram"] .zhiai-hw-value,
 #${ROOT_ID}.zhiai-hw-compact .zhiai-hw-item[data-metric="vram"] .zhiai-hw-value{text-align:right;}
-#${ROOT_ID}.zhiai-hw-compact .zhiai-hw-brand{display:none;}
+#${ROOT_ID}.zhiai-hw-compact .zhiai-hw-item[data-metric="vmem"]{display:none;}
 #${ROOT_ID}.zhiai-hw-compact .zhiai-hw-item[data-metric="temp"]{display:none;}
 `;
 
-const ROW_KEYS = [["cpu", "ram"], ["gpu", "vram", "temp"]];
+const ROW_KEYS = [["cpu", "ram", "vmem"], ["gpu", "vram", "temp"]];
 
 const state = {
 	enabled: true,
@@ -123,6 +128,24 @@ function formatGB(bytes) {
 	if (!Number.isFinite(number) || number <= 0) return "0";
 	const gb = number / 1073741824;
 	return gb >= 10 ? `${Math.round(gb)}` : gb.toFixed(1);
+}
+
+function formatGB1(bytes) {
+	const number = Number(bytes);
+	if (!Number.isFinite(number) || number <= 0) return "0.0";
+	return (number / 1073741824).toFixed(1);
+}
+
+function formatGBTotal(bytes) {
+	const number = Number(bytes);
+	if (!Number.isFinite(number) || number <= 0) return "0";
+	return `${Math.round(number / 1073741824)}`;
+}
+
+function formatPercent1(value) {
+	const number = Number(value);
+	if (!Number.isFinite(number) || number < 0) return "--";
+	return `${number.toFixed(1)}%`;
 }
 
 function setBar(part, percent) {
@@ -214,15 +237,6 @@ function build() {
 		root.append(row);
 	}
 
-	const brand = document.createElement("span");
-	brand.className = "zhiai-hw-brand";
-	const mark = document.createElement("b");
-	mark.textContent = "ZhiAI";
-	const name = document.createElement("i");
-	name.textContent = "Hardware Monitor";
-	brand.append("[ ", mark, " ", name, " ]");
-	state.rows.cpu.append(brand);
-
 	state.root = root;
 }
 
@@ -239,11 +253,23 @@ function render(data) {
 		? reportedPercent
 		: ramTotal > 0 ? (ramUsed / ramTotal) * 100 : 0;
 	state.parts.ram.value.textContent = state.memoryPercent
-		? formatPercent(ramPercent)
-		: `${formatGB(ramUsed)}/${formatGB(ramTotal)}G`;
+		? formatPercent1(ramPercent)
+		: `${formatGB1(ramUsed)}/${formatGBTotal(ramTotal)}G`;
 	const ramSpec = String(data?.ram_spec || "").trim();
 	setTitle(state.parts.ram.item, ramSpec || (ramTotal > 0 ? `${t("ram")} · ${formatGB(ramTotal)} GB` : t("ram")));
 	setBar(state.parts.ram, ramPercent);
+
+	const vmemTotal = Number(data?.vmem_total) || 0;
+	const vmemUsed = Number(data?.vmem_used) || 0;
+	const reportedVmemPercent = Number(data?.vmem_percent);
+	const vmemPercent = Number.isFinite(reportedVmemPercent) && reportedVmemPercent >= 0
+		? reportedVmemPercent
+		: vmemTotal > 0 ? (vmemUsed / vmemTotal) * 100 : 0;
+	state.parts.vmem.value.textContent = state.memoryPercent
+		? formatPercent1(vmemPercent)
+		: `${formatGB1(vmemUsed)}/${formatGBTotal(vmemTotal)}G`;
+	setTitle(state.parts.vmem.item, t("vmemTitle"));
+	setBar(state.parts.vmem, vmemPercent);
 
 	const gpu = Array.isArray(data?.gpus) ? data.gpus[0] : null;
 	const hasGpu = !!gpu;

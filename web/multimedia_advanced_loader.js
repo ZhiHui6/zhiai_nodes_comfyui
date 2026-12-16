@@ -3,6 +3,8 @@ import { api } from "../../scripts/api.js";
 import { applyNode, getLocale } from "./zhiai_i18n.js";
 import { drawNodeHelpButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
 import { attachMiddleDragPan, watchNodeModeVisual } from "./panel_kit.js";
+import { placePopupDom } from "./node_help_common.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 const NODE_CLASS = "MultimediaAdvancedLoader";
 const INTERNAL_WIDGETS = ["media_files", "output_files", "output_mode", "load_mode"];
@@ -3159,5 +3161,30 @@ app.registerExtension({
             this._zhmlHelpHovered = false;
             return result;
         };
+
+        // ===== Node 2.0 标题栏按钮 =====
+        registerTitleActions(NODE_CLASS, node => [{
+            id: "help",
+            draw: drawNodeHelpButton,
+            active: () => !!node._zhmlHelp || !!node._zhmlHelpHovered,
+            onClick: () => {
+                hideTitleTip();
+                node._zhmlHelp = !node._zhmlHelp;
+                if (node._zhmlHelp) {
+                    if (!node._zhmlHelpPopup) {
+                        node._zhmlHelpPopupLocale = getLocale();
+                        node._zhmlHelpPopup = createLoaderHelpPopup();
+                    }
+                    placePopupDom(node._zhmlHelpPopup, node);
+                } else {
+                    node._zhmlHelpPopup?.remove();
+                    node._zhmlHelpPopup = null;
+                    node._zhmlHelpPopupLocale = null;
+                }
+                node.setDirtyCanvas?.(true, true);
+            },
+            tooltip: getLocale() === "zh" ? "节点帮助" : "Node help",
+        }]);
+        ensureTitleActionsObserver();
     },
 });

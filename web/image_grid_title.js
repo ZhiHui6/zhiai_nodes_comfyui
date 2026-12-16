@@ -6,6 +6,7 @@ import {
 	hideTitleTip,
 } from "./node_title_icons.js";
 import { openNoteDialog } from "./SwitchDualModeCommon.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 // 图像拼接与标题（ImageGridTitle）的前端备注方案与「文本切换器」保持一致：
 // - 标题栏齿轮图标（位于帮助"?"图标左侧）打开设置对话框，编辑每张图的备注；
@@ -247,6 +248,31 @@ app.registerExtension({
 	name: "zhiai_nodes.ImageGridTitleNotes",
 	beforeRegisterNodeDef(nodeType, nodeData) {
 		if (nodeData?.name !== NODE_NAME) return;
+
+		registerTitleActions(NODE_NAME, node => [{
+			id: "settings",
+			draw: drawNodeSettingsButton,
+			active: () => !!node._zhaiNoteHovered,
+			onClick: () => openNoteDialog(
+				node,
+				{
+					overlayId: OVERLAY_ID,
+					dialogTitleZh: "图像拼接设置",
+					dialogTitleEn: "Image Grid Settings",
+					hintZh: "备注会显示在对应图像端口名称后面，并作为标题条文案写入输出图。",
+					hintEn: "Notes are shown after the corresponding image port and used as title text in the output.",
+				},
+				(index) => portBaseLabel(index),
+				() => {
+					node.saveNoteValues?.();
+					node.applyNoteLabels?.();
+					node.setDirtyCanvas?.(true, true);
+					app.graph.setDirtyCanvas(true, true);
+				}
+			),
+			tooltip: getLocale() === "zh" ? "图像拼接设置" : "Image Grid Settings",
+		}]);
+		ensureTitleActionsObserver();
 
 		const onNodeCreated = nodeType.prototype.onNodeCreated;
 		nodeType.prototype.onNodeCreated = function () {

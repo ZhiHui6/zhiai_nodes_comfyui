@@ -935,8 +935,13 @@ Besides nodes, the pack ships a topbar hardware monitor extension. Once installe
 </tr>
 <tr>
 <td><b>RAM</b></td>
-<td>Used / total (default) or percentage</td>
+<td>Used (1 decimal) / total (integer) (default) or percentage</td>
 <td>Hover shows memory specs (brand, generation &amp; speed, channel layout)</td>
+</tr>
+<tr>
+<td><b>VMEM (Virtual memory)</b></td>
+<td>Used (1 decimal) / allocated (integer) (default) or percentage</td>
+<td>Uses actual pagefile usage / allocated size on Windows, or swap usage on other systems</td>
 </tr>
 <tr>
 <td><b>GPU</b></td>
@@ -956,7 +961,7 @@ Besides nodes, the pack ships a topbar hardware monitor extension. Once installe
 </table>
 
 <b>Usage Notes</b>:
-- <b>Settings</b>: ComfyUI Settings → <b>ZhiAI</b> → <b>Topbar Hardware Monitor</b>, with separate toggles for showing the monitor, showing RAM/VRAM as a percentage, and a compact display (hides the header and GPU temperature, showing a 2×2 layout). Changes apply immediately.
+- <b>Settings</b>: ComfyUI Settings → <b>ZhiAI</b> → <b>Topbar Hardware Monitor</b>, with separate toggles for showing the monitor, showing RAM/VRAM/virtual memory as a percentage, and a compact display (hides virtual memory and GPU temperature, showing a 2×2 layout). Changes apply immediately.
 - <b>Refresh rate</b>: updated once per second; polling pauses while the window is minimized or the page is hidden.
 - <b>Zero idle overhead</b>: the backend samples only while requests are coming in and stops its sampling thread after 60 seconds without any request.
 - <b>GPU data source</b>: read through NVML (`nvidia-ml-py` plus an NVIDIA driver). If NVML is unavailable, the three GPU metrics hide automatically and only CPU and RAM stay visible.
@@ -1015,7 +1020,7 @@ What each dependency is used for:
 - **scikit-image**: Color Match To Reference
 - **openai**: Image Understanding Online
 - **nvidia-ml-py**: Reserved VRAM Setter and GPU data for the Topbar Hardware Monitor (requires an NVIDIA driver)
-- **psutil**: CPU and memory data for the Topbar Hardware Monitor
+- **psutil**: CPU, memory and virtual memory data for the Topbar Hardware Monitor
 - **cryptography**: decryption of the built-in data pack used by the Tag Selector character extractor
 
 ## 📄 License

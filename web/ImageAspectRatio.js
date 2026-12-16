@@ -1,5 +1,7 @@
 import { app } from "../../../scripts/app.js";
 import { drawNodeHelpButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
+import { placePopupDom } from "./node_help_common.js";
+import { registerTitleActions, registerNodeDomSync, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 const i18n = {
     zh: {
@@ -878,6 +880,59 @@ app.registerExtension({
                 destroySwapButton(this);
                 return r;
             };
+
+            // ===== Node 2.0 标题栏按钮 =====
+            registerTitleActions("ImageAspectRatio", node => [
+                {
+                    id: "help",
+                    draw: drawNodeHelpButton,
+                    active: () => !!node._imageAspectRatioHelp || !!node._imageAspectRatioHelpHovered,
+                    onClick: () => {
+                        hideTitleTip();
+                        node._imageAspectRatioHelp = !node._imageAspectRatioHelp;
+                        if (node._imageAspectRatioHelp) {
+                            if (!helpElement) {
+                                currentHelpLocale = getLocale();
+                                helpElement = createHelpPopup(getDescriptionHTML(), () => {
+                                    node._imageAspectRatioHelp = false;
+                                    helpElement = null;
+                                });
+                            }
+                            placePopupDom(helpElement, node);
+                        } else {
+                            helpElement?.remove();
+                            helpElement = null;
+                            currentHelpLocale = null;
+                        }
+                        node.setDirtyCanvas?.(true, true);
+                    },
+                    tooltip: getLocale() === "zh" ? "节点帮助" : "Node help",
+                },
+            ]);
+
+            // swap 按钮已是 DOM 元素，但旧版通过 canvas transform 定位；
+            // Node 2.0 下改按节点 DOM 矩形定位。
+            registerNodeDomSync("ImageAspectRatio", (node, root) => {
+                const btn = node._zhiaiSwapBtn;
+                if (!btn) return;
+                if (node.flags?.collapsed || root.hasAttribute("data-collapsed")) {
+                    btn.style.display = "none";
+                    return;
+                }
+                const rect = root.getBoundingClientRect();
+                if (!rect.width || !rect.height) { btn.style.display = "none"; return; }
+                const scale = rect.width / (node.size[0] || 1);
+                const NEVER = LiteGraph?.NEVER ?? 2;
+                const BYPASS = LiteGraph?.BYPASS ?? 4;
+                const ignored = node.mode === NEVER || node.mode === BYPASS;
+                btn.classList.toggle("ignored", ignored);
+                btn.style.left = `${rect.left + SWAP_BTN_LEFT * scale}px`;
+                btn.style.top = `${rect.top + SWAP_BTN_TOP * scale}px`;
+                btn.style.transform = `scale(${scale})`;
+                btn.style.transformOrigin = "0 0";
+                if (btn.style.display !== "flex") btn.style.display = "flex";
+            });
+            ensureTitleActionsObserver();
         }
     },
 });

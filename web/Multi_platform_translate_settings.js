@@ -1,6 +1,7 @@
 import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
 import { drawNodeSettingsButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 const i18n = {
     zh: {
@@ -1019,6 +1020,14 @@ app.registerExtension({
     name: "zhiai_nodes.MultiPlatformTranslate",
     async beforeRegisterNodeDef(nodeType, nodeData, app) {
         if (nodeData.name !== "MultiPlatformTranslate") return;
+        registerTitleActions(nodeData.name, node => [{
+            id: "settings",
+            draw: drawNodeSettingsButton,
+            active: () => !!(node._zmtSettingsHovered || dialogOwner === node),
+            onClick: () => openSettings(node),
+            tooltip: $t('settingsTip'),
+        }]);
+        ensureTitleActionsObserver();
         const onDrawForeground = nodeType.prototype.onDrawForeground;
         nodeType.prototype.onDrawForeground = function (ctx) {
             const result = onDrawForeground?.apply(this, arguments);

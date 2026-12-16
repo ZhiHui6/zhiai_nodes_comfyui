@@ -3,7 +3,8 @@ import { api } from "../../scripts/api.js";
 import { applyNode, getLocale } from "./zhiai_i18n.js";
 import { attachMiddleDragPan, watchNodeModeVisual } from "./panel_kit.js";
 import { drawNodeSettingsButton, drawNodeHelpButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
-import { createHelpPopupElement } from "./node_help_common.js";
+import { createHelpPopupElement, placePopupDom } from "./node_help_common.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 const NODE_CLASS = "LoraStackLoader";const ROWS_WIDGET = "lora_rows";
 const PANEL_WIDGET = "zhiai_lora_stack_panel";
@@ -2005,6 +2006,9 @@ function openLoraHelp(node) {
     node._zllHelpOpen = true;
     loraHelpNode = node;
     loraHelpPopup = createHelpPopupElement(buildLoraHelpHtml());
+    // Node 2.0 下 onDrawForeground 不执行，改按节点 DOM 矩形定位；
+    // 旧版画布无 .lg-node 根元素，placePopupDom 直接返回，仍由 canvas 路径定位。
+    placePopupDom(loraHelpPopup, node);
     bindLoraHelpDismiss();
     node.setDirtyCanvas?.(true, true);
 }
@@ -4620,6 +4624,24 @@ app.registerExtension({
     name: "zhiai_nodes.LoraStackLoader",
     async beforeRegisterNodeDef(nodeType, nodeData) {
         if (nodeData?.name !== NODE_CLASS) return;
+
+        registerTitleActions(NODE_CLASS, node => [
+            {
+                id: "settings",
+                draw: drawNodeSettingsButton,
+                active: () => !!(node._zllSettingsOpen || node._zllSettingsHovered),
+                onClick: () => { closeLoraHelp(); showSettingsDialog(node); },
+                tooltip: $t("settings"),
+            },
+            {
+                id: "help",
+                draw: drawNodeHelpButton,
+                active: () => !!(node._zllHelpOpen || node._zllHelpHovered),
+                onClick: () => { if (node._zllHelpOpen) closeLoraHelp(); else openLoraHelp(node); },
+                tooltip: $t("helpTip"),
+            },
+        ]);
+        ensureTitleActionsObserver();
 
         const onNodeCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {

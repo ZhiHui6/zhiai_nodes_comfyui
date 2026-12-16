@@ -1,6 +1,8 @@
 import { app } from "/scripts/app.js";
 import { drawNodeHelpButton, drawNodeSettingsButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
 import { api } from "/scripts/api.js";
+import { placePopupDom } from "./node_help_common.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 import {
     attachPanelTooltip,
     createPanel,
@@ -4277,6 +4279,45 @@ app.registerExtension({
                     hidePanelTooltip();
                     return r;
                 };
+
+                // ===== Node 2.0 标题栏按钮 =====
+                registerTitleActions("ImageUnderstandingOnline", node => [
+                    {
+                        id: "help",
+                        draw: drawNodeHelpButton,
+                        active: () => !!node._iuoHelp || !!node._iuoHelpHovered,
+                        onClick: () => {
+                            hideTitleTip();
+                            node._iuoHelp = !node._iuoHelp;
+                            if (node._iuoHelp) {
+                                if (!helpElement) {
+                                    currentHelpLocale = getLocale();
+                                    helpElement = createIUOHelpPopup(getIUOHelpHTML());
+                                }
+                                placePopupDom(helpElement, node);
+                            } else {
+                                helpElement?.remove();
+                                helpElement = null;
+                                currentHelpLocale = null;
+                            }
+                            node.setDirtyCanvas?.(true, true);
+                        },
+                        tooltip: getLocale() === "zh" ? "节点帮助" : "Node help",
+                    },
+                    {
+                        id: "settings",
+                        draw: drawNodeSettingsButton,
+                        active: () => !!apiConfigManager.isDialogOpen || !!node._iuoSettingsHovered,
+                        onClick: () => {
+                            hideTitleTip();
+                            document.getElementById("iuo-template-selector")?.remove();
+                            document.querySelector("style[data-iuo-template-style]")?.remove();
+                            apiConfigManager.showConfigDialog();
+                        },
+                        tooltip: getLocale() === "zh" ? "API 设置" : "API Settings",
+                    },
+                ]);
+                ensureTitleActionsObserver();
                 break;
         }
     },

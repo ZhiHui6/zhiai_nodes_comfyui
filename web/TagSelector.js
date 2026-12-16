@@ -851,8 +851,8 @@ function hitTagOpenBtn(node, localPos) {
         && localPos[1] >= rect.top && localPos[1] <= rect.top + rect.height;
 }
 
-function drawTagOpenBtn(ctx, node, active) {
-    const rect = tagOpenBtnRect(node);
+function drawTagOpenBtn(ctx, node, active, rectOverride) {
+    const rect = rectOverride || tagOpenBtnRect(node);
     const grad = ctx.createLinearGradient(0, rect.top, 0, rect.top + rect.height);
     grad.addColorStop(0, active ? "#455880" : "#3A486A");
     grad.addColorStop(1, active ? "#3E4C72" : "#35405D");
@@ -880,10 +880,133 @@ function drawTagOpenBtn(ctx, node, active) {
     ctx.restore();
 }
 
-function triggerTitleBtn(node, kind) {
+const VUE_TITLE_NODE_SELECTOR = '.lg-node[data-node-type="TagSelector"]';
+const VUE_TITLE_ACTIONS_SELECTOR = '[data-zhiai-tag-title-actions]';
+let mountVueTitleActions = null;
+let vueTitleObserver = null;
+let vueTitleScanFrame = 0;
+
+function vueTitleNode(root) {
+    const nodeId = root.dataset.nodeId;
+    return app.graph?._nodes?.find(node => String(node.id) === String(nodeId)) ?? null;
+}
+
+function scanVueTitleActions() {
+    vueTitleScanFrame = 0;
+    if (!mountVueTitleActions) return;
+    for (const root of document.querySelectorAll(VUE_TITLE_NODE_SELECTOR)) {
+        const node = vueTitleNode(root);
+        if (node) mountVueTitleActions(root, node);
+    }
+}
+
+function scheduleVueTitleActionsScan() {
+    if (vueTitleScanFrame) return;
+    vueTitleScanFrame = requestAnimationFrame(scanVueTitleActions);
+}
+
+function ensureVueTitleActionsObserver() {
+    if (vueTitleObserver || !document.body) return;
+    vueTitleObserver = new MutationObserver(mutations => {
+        let shouldScan = false;
+        for (const mutation of mutations) {
+            if (mutation.type === 'attributes') {
+                shouldScan = true;
+                break;
+            }
+            if (mutation.target instanceof Element && mutation.target.closest(VUE_TITLE_ACTIONS_SELECTOR)) continue;
+            for (const added of mutation.addedNodes) {
+                if (!(added instanceof Element)) continue;
+                if (added.matches(VUE_TITLE_NODE_SELECTOR)
+                    || added.closest(VUE_TITLE_NODE_SELECTOR)
+                    || added.querySelector(VUE_TITLE_NODE_SELECTOR)) {
+                    shouldScan = true;
+                    break;
+                }
+            }
+            if (shouldScan) break;
+        }
+        if (shouldScan) scheduleVueTitleActionsScan();
+    });
+    vueTitleObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-collapsed', 'style']
+    });
+    window.addEventListener('resize', scheduleVueTitleActionsScan, { passive: true });
+    if (document.fonts?.ready?.then) document.fonts.ready.then(() => scheduleVueTitleActionsScan()).catch(() => {});
+    scheduleVueTitleActionsScan();
+}
+
+function createVueTitleCanvasButton({ name, logicalWidth, logicalHeight, cssWidth, cssHeight, label, draw, onClick, tooltip, bleed = 0 }) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.zhiaiTagTitleButton = name;
+    button.setAttribute('aria-label', label);
+    button.style.cssText = `appearance:none;-webkit-appearance:none;position:relative;overflow:visible;display:block;flex:0 0 auto;box-sizing:border-box;width:${cssWidth}px;height:${cssHeight}px;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none;line-height:0;cursor:pointer;`;
+
+    const canvasCssWidth = cssWidth + bleed * 2;
+    const canvasCssHeight = cssHeight + bleed * 2;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = `position:absolute;left:${-bleed}px;top:${-bleed}px;display:block;width:${canvasCssWidth}px;height:${canvasCssHeight}px;pointer-events:none;`;
+    button.appendChild(canvas);
+
+    let hovered = false;
+    let lastHovered = null;
+    const render = () => {
+        const rect = button.getBoundingClientRect();
+        const displayScale = rect.width > 0 && cssWidth > 0 ? rect.width / cssWidth : 1;
+        const ratio = (window.devicePixelRatio || 1) * displayScale;
+        const pixelWidth = Math.max(1, Math.round(canvasCssWidth * ratio));
+        const pixelHeight = Math.max(1, Math.round(canvasCssHeight * ratio));
+        if (canvas.width === pixelWidth && canvas.height === pixelHeight && lastHovered === hovered) return;
+        if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+        if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(canvas.width / logicalWidth, 0, 0, canvas.height / logicalHeight, 0, 0);
+        draw(ctx, hovered);
+        lastHovered = hovered;
+    };
+    button._zhiaiRender = render;
+
+    const stop = event => event.stopPropagation();
+    button.addEventListener('pointerdown', stop);
+    button.addEventListener('pointerup', stop);
+    button.addEventListener('mousedown', stop);
+    button.addEventListener('mouseup', stop);
+    button.addEventListener('dblclick', event => {
+        event.preventDefault();
+        event.stopPropagation();
+    });
+    button.addEventListener('pointerenter', () => {
+        hovered = true;
+        render();
+    });
+    button.addEventListener('pointermove', event => {
+        if (tooltip) titleTipHovered(true, tooltip(), event);
+    });
+    button.addEventListener('pointerleave', () => {
+        hovered = false;
+        render();
+        hideTitleTip();
+    });
+    button.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        hideTitleTip();
+        onClick(button, event);
+    });
+    render();
+    return button;
+}
+
+function triggerTitleBtn(node, kind, anchorEl = null) {
     const widget = node.widgets?.find(w => w.name === "tag_edit");
     if (!widget) return;
-    if (kind === "insert") showCustomTagInsertSelector(titleBtnAnchor(node, kind), widget, node);
+    if (kind === "insert") showCustomTagInsertSelector(anchorEl || titleBtnAnchor(node, kind), widget, node);
     else toggleTagEditClear(node);
 }
 
@@ -893,6 +1016,7 @@ function applyInputBtnVisibility() {
         if (node.comfyClass === "TagSelector") node.setDirtyCanvas?.(true, true);
     }
     app.graph?.setDirtyCanvas?.(true, true);
+    scheduleVueTitleActionsScan();
 }
 
 app.registerExtension({
@@ -903,6 +1027,161 @@ app.registerExtension({
             const iconMargin = 4;
             let helpElement = null;
             let currentHelpLocale = null;
+            let vueHelpNode = null;
+            let vueHelpRoot = null;
+            let vueHelpFrame = 0;
+
+            const stopVueHelp = () => {
+                if (vueHelpFrame) cancelAnimationFrame(vueHelpFrame);
+                vueHelpFrame = 0;
+                vueHelpNode = null;
+                vueHelpRoot = null;
+                if (helpElement) {
+                    helpElement.remove();
+                    helpElement = null;
+                    currentHelpLocale = null;
+                }
+            };
+
+            const updateVueHelp = () => {
+                vueHelpFrame = 0;
+                if (!vueHelpNode?._tagSelectorHelp || !vueHelpRoot?.isConnected) {
+                    if (vueHelpNode && !vueHelpRoot?.isConnected) vueHelpNode._tagSelectorHelp = false;
+                    stopVueHelp();
+                    return;
+                }
+                const locale = getLocale();
+                if (!helpElement) helpElement = createHelpPopup(getDescriptionHTML());
+                if (currentHelpLocale !== locale) {
+                    helpElement.querySelector('div').innerHTML = getDescriptionHTML();
+                    currentHelpLocale = locale;
+                }
+                helpElement.style.position = 'fixed';
+                const header = vueHelpRoot.querySelector('.lg-node-header') || vueHelpRoot;
+                const rect = header.getBoundingClientRect();
+                const preferredLeft = rect.right + 10;
+                const fallbackLeft = rect.left - helpElement.offsetWidth - 10;
+                const left = Math.max(8, Math.min(
+                    preferredLeft + helpElement.offsetWidth <= window.innerWidth - 8 ? preferredLeft : fallbackLeft,
+                    window.innerWidth - helpElement.offsetWidth - 8
+                ));
+                const top = Math.max(8, Math.min(rect.top - 32, window.innerHeight - helpElement.offsetHeight - 8));
+                helpElement.style.left = `${left}px`;
+                helpElement.style.top = `${top}px`;
+                vueHelpFrame = requestAnimationFrame(updateVueHelp);
+            };
+
+            const toggleVueHelp = (node, root) => {
+                node._tagSelectorHelp = !node._tagSelectorHelp;
+                if (node._tagSelectorHelp) {
+                    if (vueHelpNode && vueHelpNode !== node) {
+                        const previousNode = vueHelpNode;
+                        const previousRoot = vueHelpRoot;
+                        previousNode._tagSelectorHelp = false;
+                        if (previousRoot?.isConnected) mountVueTitleActions?.(previousRoot, previousNode);
+                    }
+                    vueHelpNode = node;
+                    vueHelpRoot = root;
+                } else if (vueHelpNode === node) {
+                    vueHelpNode = null;
+                    vueHelpRoot = null;
+                }
+                if (vueHelpFrame) cancelAnimationFrame(vueHelpFrame);
+                vueHelpFrame = 0;
+                updateVueHelp();
+            };
+
+            mountVueTitleActions = (root, node) => {
+                const row = root.querySelector('[data-part="node-header-row"]');
+                if (!row) return;
+                const existing = row.querySelector(VUE_TITLE_ACTIONS_SELECTOR);
+                if (node.flags?.collapsed || root.hasAttribute('data-collapsed')) {
+                    existing?.remove();
+                    if (vueHelpNode === node) {
+                        node._tagSelectorHelp = false;
+                        updateVueHelp();
+                    }
+                    return;
+                }
+
+                const kinds = titleBtnKinds();
+                const signature = JSON.stringify([
+                    getLocale(),
+                    kinds,
+                    node._lastClearedTagEdit !== undefined,
+                    !!node._tagSelectorHelp,
+                    Math.round(node.size[0]),
+                    Math.round(tagOpenBtnTextWidth() * 100)
+                ]);
+                if (existing?._zhiaiNode === node && existing?._zhiaiSignature === signature) {
+                    existing.querySelectorAll('button').forEach(button => button._zhiaiRender?.());
+                    return;
+                }
+                existing?.remove();
+
+                const container = document.createElement('div');
+                container.dataset.zhiaiTagTitleActions = '';
+                container._zhiaiNode = node;
+                container._zhiaiSignature = signature;
+                container.style.cssText = 'position:relative;z-index:40;display:flex;align-items:center;justify-content:flex-end;gap:4px;flex:0 0 auto;margin:0 10px 0 4px;line-height:0;';
+
+                const openRect = tagOpenBtnRect(node);
+                const openBleed = 1;
+                const openButton = createVueTitleCanvasButton({
+                    name: 'open',
+                    logicalWidth: openRect.width + openBleed * 2,
+                    logicalHeight: openRect.height + openBleed * 2,
+                    cssWidth: openRect.width,
+                    cssHeight: openRect.height,
+                    bleed: openBleed,
+                    label: $t('openTagSelector'),
+                    draw: (ctx, active) => {
+                        ctx.save();
+                        ctx.translate(openBleed, openBleed);
+                        drawTagOpenBtn(ctx, node, active, { left: 0, top: 0, width: openRect.width, height: openRect.height });
+                        ctx.restore();
+                    },
+                    onClick: () => openTagSelector(node)
+                });
+                openButton.style.marginRight = '4px';
+                container.appendChild(openButton);
+
+                kinds.forEach(kind => {
+                    const drawKind = kind === 'clear' && node._lastClearedTagEdit !== undefined ? 'restore' : kind;
+                    container.appendChild(createVueTitleCanvasButton({
+                        name: drawKind,
+                        logicalWidth: 32,
+                        logicalHeight: 32,
+                        cssWidth: TITLE_BTN_SIZE,
+                        cssHeight: TITLE_BTN_SIZE,
+                        label: titleBtnTip(node, kind),
+                        draw: (ctx, active) => drawTitleBtn(ctx, drawKind, active),
+                        tooltip: () => titleBtnTip(node, kind),
+                        onClick: button => {
+                            triggerTitleBtn(node, kind, button);
+                            if (kind === 'clear') mountVueTitleActions?.(root, node);
+                        }
+                    }));
+                });
+
+                container.appendChild(createVueTitleCanvasButton({
+                    name: 'help',
+                    logicalWidth: 32,
+                    logicalHeight: 32,
+                    cssWidth: iconSize,
+                    cssHeight: iconSize,
+                    label: getLocale() === 'zh' ? '节点帮助' : 'Node help',
+                    draw: (ctx, active) => drawNodeHelpButton(ctx, active || !!node._tagSelectorHelp),
+                    tooltip: () => getLocale() === 'zh' ? '节点帮助' : 'Node help',
+                    onClick: () => {
+                        toggleVueHelp(node, root);
+                        mountVueTitleActions?.(root, node);
+                    }
+                }));
+                row.appendChild(container);
+                container.querySelectorAll('button').forEach(button => button._zhiaiRender?.());
+            };
+            ensureVueTitleActionsObserver();
 
             const onDrawForeground = nodeType.prototype.onDrawForeground;
             nodeType.prototype.onDrawForeground = function (ctx) {
@@ -1039,6 +1318,10 @@ app.registerExtension({
             const onRemoved = nodeType.prototype.onRemoved;
             nodeType.prototype.onRemoved = function () {
                 const r = onRemoved ? onRemoved.apply(this, []) : undefined;
+                if (vueHelpNode === this) {
+                    this._tagSelectorHelp = false;
+                    stopVueHelp();
+                }
                 if (helpElement) {
                     helpElement.remove();
                     helpElement = null;
@@ -1055,6 +1338,7 @@ app.registerExtension({
             node._tagTitleHovered = null;
             refreshTitleBtnSettings();
             preloadTagsData();
+            scheduleVueTitleActionsScan();
         }
     }
 });

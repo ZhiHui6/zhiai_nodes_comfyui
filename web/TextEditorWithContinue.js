@@ -2,6 +2,8 @@ import { app } from "../../../scripts/app.js";
 import { drawNodeHelpButton, titleTipHovered, hideTitleTip } from "./node_title_icons.js";
 import { ComfyWidgets } from "../../../scripts/widgets.js";
 import { api } from "../../../scripts/api.js";
+import { placePopupDom } from "./node_help_common.js";
+import { registerTitleActions, ensureTitleActionsObserver } from "./node2_title_actions.js";
 
 const i18n = {
     zh: {
@@ -250,6 +252,9 @@ app.registerExtension({
                 node.__textEditorHelpVisible = true;
                 node.__textEditorHelpLocale = getLocale();
                 node.__textEditorHelpElement = createHelpPopup(node, () => closeHelp(node));
+                // Node 2.0 下 onDrawForeground 不执行，改按节点 DOM 矩形定位；
+                // 旧版画布无 .lg-node 根元素，placePopupDom 会直接返回，仍由 canvas 路径定位。
+                placePopupDom(node.__textEditorHelpElement, node);
                 node.setDirtyCanvas?.(true, true);
             }
 
@@ -407,6 +412,19 @@ app.registerExtension({
                 closeHelp(this);
                 return onRemoved?.apply(this, arguments);
             };
+
+            // ===== Node 2.0 标题栏按钮 =====
+            registerTitleActions("TextEditorWithContinue", node => [{
+                id: "help",
+                draw: drawNodeHelpButton,
+                active: () => !!node.__textEditorHelpVisible || !!node.__textEditorHelpHovered,
+                onClick: () => {
+                    hideTitleTip();
+                    toggleHelp(node);
+                },
+                tooltip: getLocale() === "zh" ? "节点帮助" : "Node help",
+            }]);
+            ensureTitleActionsObserver();
         }
     },
     setup() {
