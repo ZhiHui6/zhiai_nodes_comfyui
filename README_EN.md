@@ -1025,7 +1025,7 @@ What each dependency is used for:
 
 ## 📄 License
 
-This project is open source under the **GPL-3.0** license; see [LICENSE](LICENSE) for the full terms.
+This project is released under the **MIT + NO CLAUDE (MITNC-1.0)** license, which grants MIT-style permissive terms to everyone except Anthropic, PBC and its affiliates; see [LICENSE](LICENSE) for the full terms.
 
 ## 🤝 Contributing
 

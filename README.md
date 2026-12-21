@@ -1030,7 +1030,7 @@ pip install -r requirements.txt
 
 ## 📄 许可证
 
-本项目基于 **GPL-3.0** 许可证开源，完整条款见 [LICENSE](LICENSE)。
+本项目基于 **MIT + NO CLAUDE（MITNC-1.0）** 许可证发布，除 Anthropic, PBC 及其关联方外均可按 MIT 风格条款自由使用，完整条款见 [LICENSE](LICENSE)。
 
 ## 🤝 贡献指南
 
