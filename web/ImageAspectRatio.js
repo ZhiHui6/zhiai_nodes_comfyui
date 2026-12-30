@@ -176,8 +176,55 @@ function installSwapStyle() {
     document.head.appendChild(style);
 }
 
+const swapButtonRecords = new Set();
+let swapPruneTimer = null;
+
+function isNodeInActiveGraph(node) {
+    const graph = node?.graph;
+    if (!graph || !Array.isArray(graph._nodes) || !graph._nodes.includes(node)) return false;
+    const activeGraph = app.canvas?.graph ?? app.graph;
+    const activeRoot = activeGraph?.rootGraph ?? activeGraph;
+    const nodeRoot = graph.rootGraph ?? graph;
+    return !activeRoot || nodeRoot === activeRoot;
+}
+
+function pruneOrphanSwapButtons() {
+    const now = Date.now();
+    for (const rec of Array.from(swapButtonRecords)) {
+        const { btn, node } = rec;
+        if (node._zhiaiSwapBtn !== btn) {
+            btn.remove();
+            swapButtonRecords.delete(rec);
+            continue;
+        }
+        if (isNodeInActiveGraph(node)) {
+            rec.detachedSince = 0;
+        } else {
+            if (!rec.detachedSince) rec.detachedSince = now;
+            // 节点构造被取消 / 整图清空时不会触发 onRemoved，延迟兜底清理残留按钮
+            if (now - rec.detachedSince > 800) {
+                destroySwapButton(node);
+                continue;
+            }
+        }
+        // Node 2.0 下节点若已不在 DOM 中（如折叠进子图或整图移除），隐藏按钮
+        if (rec.wasSyncedInDom) {
+            const root = document.querySelector(`.lg-node[data-node-id="${node.id}"]`);
+            if (!root && btn.style.display !== "none") btn.style.display = "none";
+        }
+    }
+}
+
+function ensureSwapPruneTimer() {
+    if (swapPruneTimer) return;
+    swapPruneTimer = setInterval(() => {
+        if (swapButtonRecords.size > 0) pruneOrphanSwapButtons();
+    }, 500);
+}
+
 function createSwapButton(node) {
     installSwapStyle();
+    if (node._zhiaiSwapBtn) destroySwapButton(node);
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "zhiai-aspect-swap";
@@ -193,12 +240,19 @@ function createSwapButton(node) {
         node.swapAll?.();
     });
     document.body.appendChild(btn);
+    const rec = { btn, node, detachedSince: 0, wasSyncedInDom: false };
+    btn._zhiaiRecord = rec;
+    swapButtonRecords.add(rec);
+    ensureSwapPruneTimer();
     return btn;
 }
 
 function positionSwapButton(node, ctx) {
     const btn = node._zhiaiSwapBtn;
     if (!btn) return;
+    if (btn._zhiaiRecord) {
+        btn._zhiaiRecord.wasSyncedInDom = false;
+    }
     const canvasEl = ctx && ctx.canvas;
     if (!canvasEl || node.flags?.collapsed || !canvasEl.width) {
         if (btn.style.display !== "none") btn.style.display = "none";
@@ -237,8 +291,12 @@ function positionSwapButton(node, ctx) {
 function destroySwapButton(node) {
     const btn = node._zhiaiSwapBtn;
     if (!btn) return;
-    btn.remove();
     node._zhiaiSwapBtn = null;
+    if (btn._zhiaiRecord) {
+        swapButtonRecords.delete(btn._zhiaiRecord);
+        btn._zhiaiRecord = null;
+    }
+    btn.remove();
 }
 
 function syncWidgetInputs(node) {
@@ -915,19 +973,26 @@ app.registerExtension({
             registerNodeDomSync("ImageAspectRatio", (node, root) => {
                 const btn = node._zhiaiSwapBtn;
                 if (!btn) return;
+                const rec = btn._zhiaiRecord;
+                if (rec) rec.wasSyncedInDom = true;
                 if (node.flags?.collapsed || root.hasAttribute("data-collapsed")) {
                     btn.style.display = "none";
                     return;
                 }
                 const rect = root.getBoundingClientRect();
                 if (!rect.width || !rect.height) { btn.style.display = "none"; return; }
+                // Node 2.0 根元素包含标题栏，按钮坐标应以节点主体区域为原点
+                const body = root.querySelector('[data-part="node-body"]');
+                const bodyRect = body ? body.getBoundingClientRect() : rect;
+                const originLeft = bodyRect.width ? bodyRect.left : rect.left;
+                const originTop = bodyRect.height ? bodyRect.top : rect.top;
                 const scale = rect.width / (node.size[0] || 1);
                 const NEVER = LiteGraph?.NEVER ?? 2;
                 const BYPASS = LiteGraph?.BYPASS ?? 4;
                 const ignored = node.mode === NEVER || node.mode === BYPASS;
                 btn.classList.toggle("ignored", ignored);
-                btn.style.left = `${rect.left + SWAP_BTN_LEFT * scale}px`;
-                btn.style.top = `${rect.top + SWAP_BTN_TOP * scale}px`;
+                btn.style.left = `${originLeft + SWAP_BTN_LEFT * scale}px`;
+                btn.style.top = `${originTop + SWAP_BTN_TOP * scale}px`;
                 btn.style.transform = `scale(${scale})`;
                 btn.style.transformOrigin = "0 0";
                 if (btn.style.display !== "flex") btn.style.display = "flex";
